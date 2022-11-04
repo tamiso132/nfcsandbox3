@@ -1,0 +1,32 @@
+package com.id365.nfcsandbox.nfc.tags
+
+import android.nfc.tech.IsoDep
+
+/**
+ * Implements Android API "IsoDep" using our Interface
+ *
+ * @param tag: The Android Nfc object describing this tag
+ */
+internal class NfcTagIsoDep(private val tag: IsoDep): NfcTag(tag) {
+
+    override fun getChip(): String {
+        return standard
+    }
+
+    override fun transceive(data: ByteArray): ByteArray {
+        return tag.transceive(data)
+    }
+
+    override fun getMaxTransceiveLength(): Int = tag.maxTransceiveLength
+
+    override fun isExtendedLengthApduSupported(): ExtendedApduSupport
+        = when(tag.isExtendedLengthApduSupported) {
+            true -> ExtendedApduSupport.AVAILABLE
+            false -> ExtendedApduSupport.UNAVAILABLE
+        }
+
+    companion object{
+        const val standard: String = "ISO 14443-4"
+        val tech: String = IsoDep::class.java.name
+    }
+}
