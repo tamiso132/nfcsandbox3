@@ -128,7 +128,7 @@ class BacUnitTests {
         val kEnc = Utils.getEncryptionKey(kSeed)
 
         val expected = "AB94FDECF2674FDFB9B391F85D7F76F2"
-        assertEquals(expected, kEnc.formattedString())
+        assertEquals(expected, kEnc.formatString)
     }
 
     @Test
@@ -137,7 +137,7 @@ class BacUnitTests {
         val kEnc = Utils.getMACcomputationKey(kSeed)
 
         val expected = "7962D9ECE03D1ACD4C76089DCE131543"
-        assertEquals(expected, kEnc.formattedString())
+        assertEquals(expected, kEnc.formatString)
     }
 
     @Test
@@ -182,7 +182,7 @@ class BacUnitTests {
         val s = "781723860C06C2264608F919887022120B795240CB7049B01C19B33E32804F0B"
         val kEnc = "AB94FDECF2674FDFB9B391F85D7F76F2"
 
-        assertEquals(exc, TripleDES(kEnc.toHexArray(), s.toHexArray()).encrypted.formattedString())
+        assertEquals(exc, TripleDES(kEnc.toHexArray()).encrypt(s.toHexArray()).formatString)
     }
 
     @Test
@@ -207,7 +207,7 @@ class BacUnitTests {
 
         val hSha1 = Utils.generateSha1(mrzInfo.toByteArray())
         val expectedHash = "239AB9CB282DAF66231DC5A4DF6BFBAEDF477565"
-        assertEquals(expectedHash, hSha1.formattedString())
+        assertEquals(expectedHash, hSha1.formatString)
 
         val kSeed = hSha1.take(16).toByteArray()
         val _kEnc = Utils.getEncryptionKey(kSeed)
@@ -217,7 +217,7 @@ class BacUnitTests {
         val kEnc = _kEnc + _kEnc.take(8)
 
 
-        val eifd = TripleDES(kEnc, s).encrypted
+        val eifd = TripleDES(kEnc).encrypt(s)
         val expected = "72C29C2371CC9BDB65B779B8E8D37B29ECC154AA56A8799FAE2F498F76ED92F2".toHexArray()
 
         assertArrayEquals(expected, eifd)
@@ -231,7 +231,7 @@ class BacUnitTests {
         assertArrayEquals(expectedkMac, kMac)
 
         val eIfd = "72C29C2371CC9BDB65B779B8E8D37B29ECC154AA56A8799FAE2F498F76ED92F2".toHexArray()
-        val mIfd = Hmac(kMac, eIfd).encrypted.formattedString()
+        val mIfd = Hmac(kMac).encrypt(eIfd).formatString
         val mIfdexpected = "5F1448EEA8AD90A7"
         assertEquals(mIfdexpected, mIfd)
     }
@@ -262,7 +262,7 @@ class BacUnitTests {
         val result = bac.getChallengeResponse(
             rndIfd = rndIfd,
             kIfd = kIfd,
-        ).formattedString()
+        ).formatString
 
         val expected = "008200002872C29C2371CC9BDB65B779B8E8D37B29ECC154AA56A8799FAE2F498F76ED92F25F1448EEA8AD90A7289000"
         assertEquals(expected, result)

@@ -1,16 +1,19 @@
 package com.id365.nfcsandbox.nfc.nodes
 
-import com.id365.nfcsandbox.formattedString
+import com.id365.nfcsandbox.formatString
 
 
 class PACEOid(
-    private val input: ByteArray,
-): INode {
+    val data: ByteArray,
+): ITag {
+
+    private val contents = data
 
     override val len: Int
-        get() = 10
+        get() = contents.size
     override val tag: Int
-        get() = 6
+        get() = 0x06
+    override val bytes = byteArrayOf(tag.toByte(), len.toByte(), *contents)
 
     constructor(input: List<Byte>) : this(input.toByteArray())
 
@@ -18,11 +21,11 @@ class PACEOid(
         get() = formattedName()
 
     override fun toString(): String {
-        return input.formattedString()
+        return data.formatString
     }
 
     fun dotNotation(): String {
-        return input.joinToString(".") {
+        return data.joinToString(".") {
             it.toInt().toString()
         }
     }

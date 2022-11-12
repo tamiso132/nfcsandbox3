@@ -1,6 +1,8 @@
 package com.id365.nfcsandbox.nfc.tags
 
 import android.nfc.tech.IsoDep
+import android.util.Log
+import com.id365.nfcsandbox.CommonUtils.DebugTAG
 
 /**
  * Implements Android API "IsoDep" using our Interface
@@ -14,6 +16,8 @@ internal class NfcTagIsoDep(private val tag: IsoDep): NfcTag(tag) {
     }
 
     override fun transceive(data: ByteArray): ByteArray {
+        Log.d(DebugTAG, "transceive timeout: ${tag.timeout}")
+        tag.timeout = 1000
         return tag.transceive(data)
     }
 

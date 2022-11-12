@@ -56,7 +56,6 @@ internal class NfcViewModel(
             }
         }
         nfcEnabled.value = adapter != null && adapter.isEnabled
-        Log.d(DebugTAG, "${adapterActive.value}")
     }
 
     private val adapter = (activity.getSystemService(Context.NFC_SERVICE) as NfcManager).defaultAdapter

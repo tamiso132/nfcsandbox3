@@ -48,7 +48,6 @@ internal class AlertBoxViewModel : IAlertBoxViewModel {
     }
 
     override fun setText(caption: String?, details: String?) {
-        Log.d(DebugTAG, "Setting alertbox to $caption, $details")
         CoroutineScope(Dispatchers.Main).launch {
             _caption.value = caption ?: "CAPTION_PLACEHOLDER"
             _details.value = details ?: "DETAILS_PLACEHOLDER"

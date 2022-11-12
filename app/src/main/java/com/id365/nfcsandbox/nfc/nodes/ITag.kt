@@ -1,8 +1,10 @@
 package com.id365.nfcsandbox.nfc.nodes
 
 
-interface INode {
+interface ITag {
     val name: String
     val tag: Int
     val len: Int
+
+    val bytes: ByteArray
 }

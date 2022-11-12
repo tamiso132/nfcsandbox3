@@ -3,6 +3,7 @@ package com.id365.nfcsandbox
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import java.math.BigInteger
 
 internal object CommonUtils {
     /**
@@ -36,9 +37,12 @@ fun String.toHexArray(): ByteArray {
     return list.map { it.toUByte(radix = 16).toByte() }.toByteArray()
 }
 
+fun ByteArray.toBigInteger(): BigInteger = BigInteger(1, this)
 
-fun ByteArray.formattedString(): String {
-    return joinToString("") {
-        String.format("%02X", it)
-    }
-}
+fun String.toBigInteger() = toHexArray().toBigInteger()
+
+internal val ByteArray.formatString: String
+    get() = joinToString("") { String.format("%02X", it) }
+
+internal val List<Byte>.formatString: String
+    get() = toByteArray().formatString

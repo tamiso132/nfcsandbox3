@@ -1,5 +1,6 @@
 package com.id365.nfcsandbox.nfc
 
+import com.id365.nfcsandbox.formatString
 import com.id365.nfcsandbox.toHexArray
 import kotlinx.serialization.Serializable
 
@@ -24,6 +25,8 @@ internal data class ChipRequest(
     val sw2: UByte
 ) {
 
+    val formattedString: String = "${apdu.formatString}${sw1.toInt().toString(radix = 16)}${sw2.toInt().toString(radix = 16).padStart(2, '0')}"
+
     internal data class Apdu(
         val cla: Byte,
         val ins: Byte,
@@ -33,6 +36,8 @@ internal data class ChipRequest(
         val data: ByteArray? = null,
         val le: Byte? = null,
     ) {
+
+        val formattedString: String = "$cla$ins$p1$p2$lc${data?.formatString}$le"
 
         fun toByteArray(): ByteArray {
             val list = listOf(cla, ins, p1, p2, lc, data, le)

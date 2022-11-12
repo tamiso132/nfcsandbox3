@@ -18,6 +18,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.id365.nfcsandbox.CommonUtils.DebugTAG
 import com.id365.nfcsandbox.communication.ICommunicator
+import com.id365.nfcsandbox.formatString
 import com.id365.nfcsandbox.nfc.tags.NfcTagA
 import com.id365.nfcsandbox.nfc.tags.NfcTagB
 import com.id365.nfcsandbox.nfc.tags.NfcTagIsoDep
@@ -61,6 +62,7 @@ internal class NfcProcessor(
                     continue
                 }
             }
+            Log.d(DebugTAG, "Processing detected tag type $tech")
             onChipDetected(processableTag)
             return
         }
@@ -219,7 +221,6 @@ internal class NfcProcessor(
         val responses = mutableListOf<Array<Byte>>()
         for((index, request: ChipRequest) in fromServer.requests.withIndex())
         {
-            Log.d(DebugTAG, "Status: ${fromServer.status}, $index/$nRequests")
             reportStatus(fromServer.status, index, nRequests)
 
             val response = runCommand(tag, request)
@@ -262,13 +263,19 @@ internal class NfcProcessor(
      * @return: true if OK, otherwise false
      */
     private fun verifyResponse(response: Array<Byte>, sw1: Byte, sw2: Byte): Boolean {
-        if (response.size < 2) return false
+        try {
+            if (response.size < 2) return false
+        } catch(e: ClassCastException) {
+            Log.e(DebugTAG, "wtf: $e")
+        }
         val sw = response.takeLast(2)
         val ch = arrayOf(sw1, sw2)
 
         val incorrectChecksum = sw[0] != ch[0] || sw[1] != ch[1]
         if (incorrectChecksum) {
-            Log.e(DebugTAG, "Checksum verification failed. Got ${sw[0]}:${sw[1]}, expected ${ch[0]}:${ch[1]}")
+            val actual = byteArrayOf(sw1, sw2).formatString
+            val expect = sw.formatString
+            Log.e(DebugTAG, "Checksum verification failed. Got $actual, expected $expect")
             return false
         }
         return true

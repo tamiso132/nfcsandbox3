@@ -3,12 +3,12 @@ package com.id365.nfcsandbox.nfc.nodes
 
 class SecurityInfos(
     input: ByteArray
-): AbstractNode(input) {
+): AbstractTag(input) {
     override val name: String
         get() = "SecurityInfos"
     constructor(input: List<Byte>) : this(input.toByteArray())
 
-    val children: MutableList<INode> = mutableListOf()
+    val children: MutableList<ITag> = mutableListOf()
 
     init {
         var remainder = input.toList()

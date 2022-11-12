@@ -30,6 +30,57 @@ object Utils {
         return digest.digest(input)
     }
 
+    fun generateSha256(input: ByteArray): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        return digest.digest(input)
+    }
+
+    fun kdfPI(
+        seed: ByteArray,
+        c: ByteArray = "00000003".toHexArray()
+    ): ByteArray {
+        val concatenated = seed + c
+        val hash = generateSha1(concatenated)
+        val kA = hash.take(8).toByteArray()
+        val kB = hash.drop(8).take(8).toByteArray()
+
+        return kA + kB
+    }
+
+    fun kdfAES128(
+        seed: ByteArray,
+        c: ByteArray = "00000001".toHexArray()
+    ): ByteArray {
+        val concatenated = seed + c
+        val hash = generateSha1(concatenated)
+        return hash.take(16).toByteArray()
+    }
+
+    fun kdfAES128mac(
+        seed: ByteArray,
+        c: ByteArray = "00000002".toHexArray()
+    ): ByteArray {
+        return kdfAES128(seed, c)
+    }
+
+    fun kdfAES192(
+        seed: ByteArray,
+        c: ByteArray = "".toHexArray()
+    ): ByteArray {
+        val concatenated = seed + c
+        val hash = generateSha1(concatenated)
+        return hash.take(24).toByteArray()
+    }
+
+    fun kdfAES256(
+        seed: ByteArray,
+        c: ByteArray = "".toHexArray()
+    ): ByteArray {
+        val concatenated = seed + c
+        val hash = generateSha256(concatenated)
+        return hash.take(16).toByteArray()
+    }
+
     fun ByteArray.oddParity(): ByteArray = map {
         it.oddParity()
     }.toByteArray()

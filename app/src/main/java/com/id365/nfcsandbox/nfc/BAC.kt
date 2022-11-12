@@ -2,7 +2,7 @@ package com.id365.nfcsandbox.nfc
 
 import android.util.Log
 import com.id365.nfcsandbox.CommonUtils.DebugTAG
-import com.id365.nfcsandbox.formattedString
+import com.id365.nfcsandbox.formatString
 import com.id365.nfcsandbox.toHexArray
 import kotlin.random.Random
 
@@ -16,7 +16,7 @@ class BAC(
         kIfd: ByteArray = Random.nextBytes(16)
     ): ByteArray {
 
-        Log.d(DebugTAG, "rndIc: ${rndIc.formattedString()}")
+        Log.d(DebugTAG, "rndIc: ${rndIc.formatString}")
         val s = rndIfd + rndIc + kIfd
 
         Log.d(DebugTAG, "Generating keys from MRZ: $mrzInfo")
@@ -27,8 +27,8 @@ class BAC(
         val kEnc = Utils.getEncryptionKey(kSeed)
         val kMac = Utils.getMACcomputationKey(kSeed)
 
-        val eifd = TripleDES(kEnc, s).encrypted
-        val mifd = Hmac(kMac, eifd).encrypted
+        val eifd = TripleDES(kEnc).encrypt(s)
+        val mifd = Hmac(kMac).encrypt(eifd)
 
         return "0082000028".toHexArray() + eifd + mifd + "289000".toHexArray()
     }

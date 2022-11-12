@@ -3,22 +3,20 @@ package com.id365.nfcsandbox.nfc.nodes
 
 class DataObject(
     input: ByteArray
-): AbstractNode(input) {
+): AbstractTag(input) {
     override val name: String
         get() = "DataObject"
 
-    val children: MutableList<INode> = mutableListOf()
+    val children: MutableList<ITag> = mutableListOf()
 
     init {
         if (len > 0) {
-            val input = input.drop(2)
-            val childTag = input[0].toInt()
-            val childLen = input[1].toInt()
-            val childNode = input.drop(2).take(childLen)
+            val childData = input.drop(2)
+            val childTag = childData[0].toInt()
+            val childLen = childData[1].toInt()
+            val childNode = childData.drop(2).take(childLen)
             when(childTag) {
-                0x31 -> {
-                    children.add(SecurityInfos(childNode))
-                }
+                0x31 -> children.add(SecurityInfos(childNode))
             }
         }
     }
