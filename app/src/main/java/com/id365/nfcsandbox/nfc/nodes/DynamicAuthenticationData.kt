@@ -20,6 +20,7 @@ class DynamicAuthenticationData(
     val contents: ITag
 
     init {
+        val sData = data.formatString
         val tag = data[0].toUByte().toInt()
         val tagLen = data[1].toUByte().toInt()
         val data = data.drop(2).take(tagLen)

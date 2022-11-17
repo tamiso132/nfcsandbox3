@@ -6,17 +6,20 @@ import com.id365.nfcsandbox.nfc.*
 import com.id365.nfcsandbox.nfc.domainParameters.BrainpoolP256r1
 import com.id365.nfcsandbox.nfc.domainParameters.Point
 import com.id365.nfcsandbox.nfc.nodes.PACEInfo
+import com.id365.nfcsandbox.nfc.nodes.PACEOid
+import com.id365.nfcsandbox.nfc.nodes.Integer
 import com.id365.nfcsandbox.toHexArray
 import com.id365.nfcsandbox.viewmodel.ConsoleViewModel
 import com.id365.nfcsandbox.viewmodel.INfcViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.KoinApplication
-import org.koin.core.component.get
 import org.koin.core.context.GlobalContext.get
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -29,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import java.math.BigInteger
 
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 internal class FakeCommunicatorTest {
 
@@ -41,7 +45,8 @@ internal class FakeCommunicatorTest {
      * FakeCommunicator does nothing if in state "derp"
      */
     @Test
-    fun processNfc(): Unit = runBlocking {
+    fun processNfc(): Unit = runTest {
+        startKoin(setup_mocked_koinApp())
         val fake = FakeCommunicator()
         val request = ProcessRequest(state = "derp")
         val response = fake.processNfc(request)
@@ -53,7 +58,8 @@ internal class FakeCommunicatorTest {
      * First request should load EF.CardAccess where PACEInfo stuff resides
      */
     @Test
-    fun processNfcInitial(): Unit = runBlocking {
+    fun processNfcInitial(): Unit = runTest {
+        startKoin(setup_mocked_koinApp())
         val fake = FakeCommunicator()
         val request = ProcessRequest(state = "")
         val response = fake.processNfc(request)
@@ -67,7 +73,8 @@ internal class FakeCommunicatorTest {
      * We also query the encrypted nonce while we're at it
      */
     @Test
-    fun processNfcSecond(): Unit = runBlocking {
+    fun processNfcSecond(): Unit = runTest {
+        startKoin(setup_mocked_koinApp())
         val fake = FakeCommunicator()
         val request = ProcessRequest(
             state = "second", responses = listOf(
@@ -92,7 +99,8 @@ internal class FakeCommunicatorTest {
      * The encrypted nonce is queried by the terminal
      */
     @Test
-    fun processNfcThird(): Unit = runBlocking {
+    fun processNfcThird(): Unit = runTest {
+        startKoin(setup_mocked_koinApp())
         val fake = FakeCommunicator()
         val request = ProcessRequest(
             state = "third", responses = listOf(
@@ -104,6 +112,7 @@ internal class FakeCommunicatorTest {
                     .toTypedArray()
             )
         )
+        get().get<PACEAuthenticationState>().auth = PACEInfo(PACEOid("id-PACE-ECDH-GM-AES-CBC-CMAC-128"), version = Integer(2), parameterId = Integer(13))
         val keys: SecretKeys = get().get(parameters = { parametersOf(BrainpoolP256r1().stdName) })
         val response = fake.processNfc(request)
         assertFalse(response.isCompleted)
@@ -119,7 +128,8 @@ internal class FakeCommunicatorTest {
     }
 
     @Test
-    fun processNfcFourth(): Unit = runBlocking {
+    fun processNfcFourth(): Unit = runTest {
+        startKoin(setup_mocked_koinApp())
         val fake = FakeCommunicator()
         val request = ProcessRequest(
             state = "fourth", responses = listOf(
@@ -127,6 +137,7 @@ internal class FakeCommunicatorTest {
                     .toTypedArray()
             )
         )
+        get().get<PACEAuthenticationState>().auth = PACEInfo(PACEOid("id-PACE-ECDH-GM-AES-CBC-CMAC-128"), version = Integer(2), parameterId = Integer(13))
 
         // setup state vars that are supposed to exist by this point
         val keys: SecretKeys = get().get(parameters = { parametersOf(BrainpoolP256r1().stdName) })
@@ -157,13 +168,8 @@ internal class FakeCommunicatorTest {
         assertEquals(expectedResponse, sResponse)
     }
 
-    @Before
-    fun startup() {
-        startKoin(setup_mocked_koinApp(seed = "7F4EF07B9EA82FD78AD689B38D0BC78CF21F249D953BC46F4C6E19259C010F99"))
-    }
-
     private fun setup_mocked_koinApp(
-        seed: String,
+        seed: String = "7F4EF07B9EA82FD78AD689B38D0BC78CF21F249D953BC46F4C6E19259C010F99",
     ): KoinApplication = runBlocking {
 
         val nfc = mock(INfcViewModel::class.java)
@@ -191,6 +197,10 @@ internal class FakeCommunicatorTest {
                         )
                     }
                     single { PACEAuthenticationState() }
+                    single { params -> AuthenticationKeys(
+                        info = params.get(),
+                        sharedSecret = params.get(),
+                    ) }
                 },
             )
         }

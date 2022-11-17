@@ -119,10 +119,10 @@ internal class NfcViewModel(
     }
 
 
-    override val mrzDocNumber = mutableStateOf("XA0000002")
-    override val mrzBirthDate = mutableStateOf("820821")
-    override val mrzExpiryDate= mutableStateOf("270101")
-    override val docCANNumber = mutableStateOf("123456")
+    override val mrzDocNumber = mutableStateOf("EA0095745")
+    override val mrzBirthDate = mutableStateOf("880428")
+    override val mrzExpiryDate= mutableStateOf("270331")
+    override val docCANNumber = mutableStateOf("242346")
 
     override val inputBoxVisible = mutableStateOf(false)
 }

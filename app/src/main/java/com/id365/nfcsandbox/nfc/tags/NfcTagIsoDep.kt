@@ -17,7 +17,6 @@ internal class NfcTagIsoDep(private val tag: IsoDep): NfcTag(tag) {
 
     override fun transceive(data: ByteArray): ByteArray {
         Log.d(DebugTAG, "transceive timeout: ${tag.timeout}")
-        tag.timeout = 1000
         return tag.transceive(data)
     }
 

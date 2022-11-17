@@ -65,7 +65,7 @@ object Utils {
 
     fun kdfAES192(
         seed: ByteArray,
-        c: ByteArray = "".toHexArray()
+        c: ByteArray = "00000001".toHexArray()
     ): ByteArray {
         val concatenated = seed + c
         val hash = generateSha1(concatenated)
@@ -74,7 +74,16 @@ object Utils {
 
     fun kdfAES256(
         seed: ByteArray,
-        c: ByteArray = "".toHexArray()
+        c: ByteArray = "00000001".toHexArray()
+    ): ByteArray {
+        val concatenated = seed + c
+        val hash = generateSha256(concatenated)
+        return hash.take(16).toByteArray()
+    }
+
+    fun kdfAES256mac(
+        seed: ByteArray,
+        c: ByteArray = "00000002".toHexArray()
     ): ByteArray {
         val concatenated = seed + c
         val hash = generateSha256(concatenated)
@@ -90,5 +99,10 @@ object Utils {
             this.xor(1)
         } else
             this
+    }
+
+    fun ByteArray.padTo(n: Int): ByteArray {
+        return if (n - size > 0) ByteArray(n - size) { 0 } + this
+        else this
     }
 }

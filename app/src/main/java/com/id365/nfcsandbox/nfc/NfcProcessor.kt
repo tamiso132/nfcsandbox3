@@ -50,7 +50,7 @@ internal class NfcProcessor(
     /**
      * For each detected tag, identify the tag and parse if we support it
      */
-    private suspend fun processTag(tag: Tag){
+    internal suspend fun processTag(tag: Tag){
         Log.d(DebugTAG, "Processing tag $tag")
         for(tech in tag.techList){
             val processableTag : NfcTag = when(tech) {
@@ -170,13 +170,14 @@ internal class NfcProcessor(
                 // Because we did not upload all responses that were requested, we throw here so
                 // that the process can start over when the tag is rediscovered
                 if (responses.first != latestCommand.requests.size) {
-                    latestCommand = communicator.processNfc(request)
+                    val nextCommand = communicator.processNfc(request)
+                    latestCommand = nextCommand
                     enableNfcForegroundDispatch()
                     reportStatus("Connection failed", 0, 0)
                     break
                 }
-
-                latestCommand = communicator.processNfc(request)
+                val nextCommand = communicator.processNfc(request)
+                latestCommand = nextCommand
             }
         }
         job.invokeOnCompletion {

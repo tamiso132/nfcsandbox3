@@ -2,14 +2,18 @@ package com.id365.nfcsandbox.nfc.nodes
 
 import com.id365.nfcsandbox.formatString
 import com.id365.nfcsandbox.nfc.AESmac
+import com.id365.nfcsandbox.nfc.AuthenticationKeys
 import com.id365.nfcsandbox.nfc.EphemeralSecretKeys
-import com.id365.nfcsandbox.nfc.Hmac
 import com.id365.nfcsandbox.nfc.domainParameters.BrainpoolP256r1
 import com.id365.nfcsandbox.nfc.domainParameters.Point
 import com.id365.nfcsandbox.toHexArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class MutualAuthenticationInputDataTest {
 
     @Test
@@ -29,6 +33,16 @@ class MutualAuthenticationInputDataTest {
     }
 
     @Test
+    fun testOidFromString() {
+        val testString = "id-PACE-ECDH-GM-AES-CBC-CMAC-128"
+        val oid = PACEOid(testString)
+
+        val test = PACEOid.fromDotNotation(testString)
+
+        assertNotEquals("Unknown OID", oid.name)
+    }
+
+    @Test
     fun testCreateKeys() {
 
         val ephemeralSecretKeys = EphemeralSecretKeys(
@@ -41,8 +55,18 @@ class MutualAuthenticationInputDataTest {
             seed = "A73FB703AC1436A18E0CFA5ABB3F7BEC7A070E7A6788486BEE230C4A22762595".toHexArray()
         )
         ephemeralSecretKeys.sharedSecret("9E880F842905B8B3181F7AF7CAA9F0EFB743847F44A306D2D28C1D9EC65DF6DB7764B22277A2EDDC3C265A9F018F9CB852E111B768B326904B59A0193776F094".toHexArray())
-        val ksMAC = ephemeralSecretKeys.createKSmac().formatString
-        val ksENC = ephemeralSecretKeys.createKSenc().formatString
+
+        val authenticationKeys = AuthenticationKeys(
+            PACEInfo(
+                oid = PACEOid("id-PACE-ECDH-GM-AES-CBC-CMAC-128"),
+                version = Integer(2),
+                parameterId = Integer(16)
+            ), ephemeralSecretKeys.sharedSecretBytes
+        )
+
+
+        val ksMAC = authenticationKeys.KSmac.formatString
+        val ksENC = authenticationKeys.KSenc.formatString
 
         val expectedEnc = "F5F0E35C0D7161EE6724EE513A0D9A7F"
         val expectedMac = "FE251C7858B356B24514B3BD5F4297D1"

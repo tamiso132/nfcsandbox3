@@ -1,5 +1,7 @@
 package com.id365.nfcsandbox.nfc.nodes
 
+import com.id365.nfcsandbox.nfc.domainParameters.Point
+
 class EllipticCurvePoint(
     data: ByteArray
 ) : MappingData(data) {
@@ -9,6 +11,13 @@ class EllipticCurvePoint(
         byteArrayOf(
             point,
             *publicKey,
+        )
+    )
+
+    constructor(ucpoint: Byte, point: Point): this(
+        byteArrayOf(
+            ucpoint,
+            *point.coordinates,
         )
     )
 

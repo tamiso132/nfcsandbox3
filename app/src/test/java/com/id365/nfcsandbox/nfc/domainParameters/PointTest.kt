@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.math.BigInteger
+import kotlin.random.Random
 
 internal class PointTest {
 
@@ -84,7 +85,7 @@ internal class PointTest {
         val curve = BrainpoolP256r1()
         val point = Point(curve, curve.spec.generator.affineX, curve.spec.generator.affineY)
 
-        val privateKey = BigInteger("7F4EF07B9EA82FD78AD689B38D0BC78CF21F249D953BC46F4C6E19259C010F99".toHexArray())
+        val privateKey = BigInteger(1, "7F4EF07B9EA82FD78AD689B38D0BC78CF21F249D953BC46F4C6E19259C010F99".toHexArray())
 
         val newPoint = point * privateKey
 
@@ -103,7 +104,7 @@ internal class PointTest {
             BigInteger(1, "824FBA91C9CBE26BEF53A0EBE7342A3BF178CEA9F45DE0B70AA601651FBA3F57".toHexArray()),
             BigInteger(1, "30D8C879AAA9C9F73991E61B58F4D52EB87A0A0C709A49DC63719363CCD13C54".toHexArray())
         )
-        val privateKey = BigInteger("7F4EF07B9EA82FD78AD689B38D0BC78CF21F249D953BC46F4C6E19259C010F99".toHexArray())
+        val privateKey = BigInteger(1, "7F4EF07B9EA82FD78AD689B38D0BC78CF21F249D953BC46F4C6E19259C010F99".toHexArray())
 
         val sharedSecret = point * privateKey
 
@@ -142,10 +143,37 @@ internal class PointTest {
             "60332EF2450B5D247EF6D3868397D398852ED6E8CAF6FFEEF6BF85CA57057FD5",
             "0840CA7415BAF3E43BD414D35AA4608B93A2CAF3A4E3EA4E82C9C13D03EB7181"
         )
-        val nonce = BigInteger("3F00C4D39D153F2B2A214A078D899B22".toHexArray())
+        val nonce = BigInteger(1, "3F00C4D39D153F2B2A214A078D899B22".toHexArray())
 
         val mappedGenerator = curve.g * nonce + sharedSecret
 
         assertEquals(expectedResult, mappedGenerator)
+    }
+
+    @Test
+    fun produceSharedSecretTwoWays() {
+        val curve = BrainpoolP384r1()
+        val nonce = Random.nextBytes(16)
+        val icSK = Random.nextBytes(32)
+        val ifdSK = Random.nextBytes(32)
+        val icPK = curve.g * BigInteger(1, icSK)
+        val ifdPK = curve.g * BigInteger(1, ifdSK)
+
+        val sharedSecretA = icPK * BigInteger(1, ifdSK)
+        val sharedSecretB = ifdPK * BigInteger(1, icSK)
+
+        assertEquals(sharedSecretA, sharedSecretB)
+
+        val generator = curve.g * BigInteger(1, nonce) + sharedSecretA
+        val icESK = Random.nextBytes(32)
+        val ifdESK = Random.nextBytes(32)
+
+        val icEPK = generator * BigInteger(1, icESK)
+        val ifdEPK = generator * BigInteger(1, ifdESK)
+
+        val eSharedSecretA = icEPK * BigInteger(1, ifdESK)
+        val eSharedSecretB = ifdEPK * BigInteger(1, icESK)
+
+        assertEquals(eSharedSecretA, eSharedSecretB)
     }
 }

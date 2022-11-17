@@ -5,33 +5,13 @@ import com.id365.nfcsandbox.nfc.nodes.DataObject
 import com.id365.nfcsandbox.nfc.nodes.PACEInfo
 import com.id365.nfcsandbox.nfc.nodes.SecurityInfos
 import org.junit.Assert.*
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.stream.Stream
 
 @RunWith(RobolectricTestRunner::class)
 class OidUnitTests {
-/*
-    companion object KDFpiParameters {
-        @JvmStatic
-        fun testKDFpiArguments(): Stream<Arguments> =
-            Stream.of(
-                Arguments.of(
-                    "T22000129",
-                    "640812",
-                    "101031",
-                    "7E2D2A41C74EA0B38CD36F863939BFA8E9032AAD",
-                    "89DED1B26624EC1E634C1989302849DD"
-                ),
-                Arguments.of(
-                    "C11T002JM",
-                    "960812",
-                    "231031",
-                    "894D03F148C6265E89845B218856EA34D00EF8E8",
-                    "4E6F6FBF7BE748B932C7B74161BBA9DF"
-                ),
-            )
-    }
 
     @Test
     fun testOid() {
@@ -56,6 +36,28 @@ class OidUnitTests {
         val paceInfo2 = securityInfos.children[1] as PACEInfo
         assertEquals("PACEInfo", paceInfo1.name)
         assertEquals("PACEInfo", paceInfo2.name)
+    }
+
+/*
+    companion object KDFpiParameters {
+        @JvmStatic
+        fun testKDFpiArguments(): Stream<Arguments> =
+            Stream.of(
+                Arguments.of(
+                    "T22000129",
+                    "640812",
+                    "101031",
+                    "7E2D2A41C74EA0B38CD36F863939BFA8E9032AAD",
+                    "89DED1B26624EC1E634C1989302849DD"
+                ),
+                Arguments.of(
+                    "C11T002JM",
+                    "960812",
+                    "231031",
+                    "894D03F148C6265E89845B218856EA34D00EF8E8",
+                    "4E6F6FBF7BE748B932C7B74161BBA9DF"
+                ),
+            )
     }
 
     @ParameterizedTest

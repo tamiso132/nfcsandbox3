@@ -21,7 +21,8 @@ abstract class EllipticCurve {
     val a by lazy { spec.curve.a }
     val b by lazy { spec.curve.b }
     val field by lazy { spec.curve.field }
-    val g = Point(this)
+    val g: Point
+    get() = Point(this)
 
     abstract val stdName: String
 

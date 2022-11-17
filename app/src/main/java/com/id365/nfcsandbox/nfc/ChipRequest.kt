@@ -27,6 +27,8 @@ internal data class ChipRequest(
 
     val formattedString: String = "${apdu.formatString}${sw1.toInt().toString(radix = 16)}${sw2.toInt().toString(radix = 16).padStart(2, '0')}"
 
+    override fun toString(): String = formattedString
+
     internal data class Apdu(
         val cla: Byte,
         val ins: Byte,
@@ -37,7 +39,7 @@ internal data class ChipRequest(
         val le: Byte? = null,
     ) {
 
-        val formattedString: String = "$cla$ins$p1$p2$lc${data?.formatString}$le"
+        private val formattedString: String = "$cla$ins$p1$p2$lc${data?.formatString}$le"
 
         fun toByteArray(): ByteArray {
             val list = listOf(cla, ins, p1, p2, lc, data, le)
@@ -52,6 +54,8 @@ internal data class ChipRequest(
             }
             return arr.toByteArray()
         }
+
+        override fun toString(): String = formattedString
     }
 
     constructor(input: String) : this(

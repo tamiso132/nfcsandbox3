@@ -1,6 +1,9 @@
 package com.id365.nfcsandbox.nfc.domainParameters
 
+import android.util.Log
+import com.id365.nfcsandbox.CommonUtils.DebugTAG
 import com.id365.nfcsandbox.formatString
+import com.id365.nfcsandbox.nfc.Utils.padTo
 import com.id365.nfcsandbox.nfc.domainParameters.Utils.mod_inv
 import com.id365.nfcsandbox.nfc.domainParameters.Utils.toBitString
 import com.id365.nfcsandbox.toHexArray
@@ -8,8 +11,8 @@ import java.math.BigInteger
 
 open class Point(
     val curve: EllipticCurve,
-    val x: BigInteger = curve.spec.generator.affineX,
-    val y: BigInteger = curve.spec.generator.affineY,
+    x: BigInteger = curve.spec.generator.affineX,
+    y: BigInteger = curve.spec.generator.affineY,
 ) {
 
     constructor(curve: EllipticCurve, x: String, y: String): this(curve,
@@ -24,6 +27,18 @@ open class Point(
         BigInteger(1, x.toByteArray()),
         BigInteger(1, y.toByteArray())
     )
+
+    val x: BigInteger = x.mod(curve.p)
+    val y: BigInteger = y.mod(curve.p)
+
+    val xbytes: ByteArray
+    get() = x.toByteArray().dropWhile { it == 0.toByte() }.toByteArray()
+
+    val ybytes: ByteArray
+    get() = y.toByteArray().dropWhile { it == 0.toByte() }.toByteArray()
+
+    val coordinates: ByteArray
+    get() = xbytes.padTo(ybytes.size) + ybytes.padTo(xbytes.size)
 
     private fun _m(p: Point, q: Point): BigInteger {
         return if (p.x == q.x) {
@@ -76,6 +91,9 @@ open class Point(
             val sResult = result.toString()
             addend += addend
         }
+        if (!result.isOnTheCurve()) {
+            Log.w(DebugTAG, "Resulting point $this is not on the curve!")
+        }
         return result
     }
 
@@ -86,4 +104,6 @@ open class Point(
             curve == other.curve && x == other.x && y == other.y
         } else false
     }
+
+    fun isOnTheCurve(): Boolean = curve.isOnTheCurve(x, y)
 }

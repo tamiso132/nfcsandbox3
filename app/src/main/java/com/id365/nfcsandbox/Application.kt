@@ -52,6 +52,10 @@ internal val appModule = module {
     }
     single { params -> SecretKeys(spec = params.get()) }
     single { params -> EphemeralSecretKeys(spec = params.get(), generator = params.get()) }
+    single { params -> AuthenticationKeys(
+        info = params.get(),
+        sharedSecret = params.get(),
+    ) }
     single { PACEAuthenticationState() }
 
     factory { params -> NfcTagB(tag = params.get()) }

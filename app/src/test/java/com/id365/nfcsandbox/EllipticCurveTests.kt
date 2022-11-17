@@ -1,6 +1,10 @@
 package com.id365.nfcsandbox
 
 import com.id365.nfcsandbox.nfc.domainParameters.BrainpoolP256r1
+import com.id365.nfcsandbox.nfc.domainParameters.BrainpoolP384r1
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.spongycastle.jce.provider.BouncyCastleProvider
@@ -9,9 +13,84 @@ import java.security.AlgorithmParameters
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
 import java.util.stream.Stream
+import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
 class EllipticCurveTests {
+
+    @Test
+    fun testBrainpoolP384r1() {
+        val ec = BrainpoolP384r1()
+        val skIFD = "1BF5513CD30F79261B09A2B8685FF62F33CD59CDED6FD28AA00C363E6C5EF3DD".toByteArray()
+        // val skIFD = Random.nextBytes(32)
+        // val skIC = Random.nextBytes(32)
+        val skIC = "C019070FE1B12864B7E3CDA91C0403712E2542419594D28E8997A5C3F17E5E5E".toByteArray()
+        val eskIFD = Random.nextBytes(32)
+        val eskIC = Random.nextBytes(32)
+        val nonce = Random.nextBytes(16)
+
+        val strSkIFD = skIFD.formatString
+        val strSkIC = skIC.formatString
+        val strEskIFD = eskIFD.formatString
+        val strEskIC = eskIC.formatString
+        val strNonce = nonce.formatString
+
+        val publicKeyIFD = ec.g * BigInteger(skIFD)
+        assertTrue(publicKeyIFD.isOnTheCurve())
+
+        val publicKeyIC = ec.g * BigInteger(skIC)
+        assertTrue(publicKeyIC.isOnTheCurve())
+
+        val sharedSecretIC = publicKeyIFD * BigInteger(skIC)
+        val sharedSecretIFD= publicKeyIC * BigInteger(skIFD)
+        assertTrue(sharedSecretIC.isOnTheCurve())
+        assertTrue(sharedSecretIFD.isOnTheCurve())
+
+        assertEquals(sharedSecretIC, sharedSecretIFD)
+        val strSSicX = sharedSecretIC.x.toByteArray().formatString
+        val strSSicY = sharedSecretIC.y.toByteArray().formatString
+
+        val generator = ec.g * BigInteger(nonce) + sharedSecretIC
+        assertTrue(generator.isOnTheCurve())
+
+        val epkIFD = generator * BigInteger(eskIFD)
+        val epkIC = generator * BigInteger(eskIC)
+        assertTrue(epkIFD.isOnTheCurve())
+        assertTrue(epkIC.isOnTheCurve())
+
+        val essIFD = epkIC * BigInteger(eskIFD)
+        val essIC = epkIFD * BigInteger(eskIC)
+        assertTrue(essIFD.isOnTheCurve())
+        assertTrue(essIC.isOnTheCurve())
+
+        assertEquals(essIC, essIFD)
+    }
+
+    @Test
+    fun testBrainpoolP384r1_step1() {
+        val ec = BrainpoolP384r1()
+        val skIFD = "1BF5513CD30F79261B09A2B8685FF62F33CD59CDED6FD28AA00C363E6C5EF3DD".toHexArray()
+        val skIFDbi = BigInteger(1, skIFD).mod(ec.p)
+        val publicKeyIFD = ec.g * skIFDbi
+        assertTrue(publicKeyIFD.isOnTheCurve())
+        val strSkIFD = skIFDbi.toByteArray().formatString
+
+        val skIC = "C019070FE1B12864B7E3CDA91C0403712E2542419594D28E8997A5C3F17E5E5E".toHexArray()
+        val skICbi = BigInteger(1, skIC).mod(ec.p)
+        val publicKeyIC = ec.g * skICbi
+        assertTrue(publicKeyIC.isOnTheCurve())
+        val strSkIC = skICbi.toByteArray().formatString
+
+        val sharedSecretIFD= publicKeyIC * skIFDbi
+        val sharedSecretIC = publicKeyIFD * skICbi
+        assertTrue(sharedSecretIC.isOnTheCurve())
+        assertTrue(sharedSecretIFD.isOnTheCurve())
+
+        val strSSicX = sharedSecretIC.x.toByteArray().formatString
+        val strSSicY = sharedSecretIC.y.toByteArray().formatString
+
+        assertEquals(sharedSecretIC, sharedSecretIFD)
+    }
 
 /*
     companion object KDFpiParameters {

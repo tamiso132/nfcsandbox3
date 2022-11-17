@@ -1,12 +1,18 @@
 package com.id365.nfcsandbox.nfc.nodes
 
 import com.id365.nfcsandbox.formatString
+import com.id365.nfcsandbox.nfc.SecretKeys
+import com.id365.nfcsandbox.nfc.domainParameters.BrainpoolP384r1
+import com.id365.nfcsandbox.nfc.domainParameters.Point
 import com.id365.nfcsandbox.toHexArray
+import net.bytebuddy.utility.JavaConstant.Dynamic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.math.BigInteger
+import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
 class DynamicAuthenticationDataTest {
@@ -52,5 +58,23 @@ class DynamicAuthenticationDataTest {
         val expectedBytes = "85080102030405060708"
         val actual = token.bytes.formatString
         assertEquals(expectedBytes, actual)
+    }
+
+    @Test
+    fun getBytesMappingData() {
+        val curve = BrainpoolP384r1()
+        val secretKey = Random.nextBytes(32)
+        val publicKey = curve.g * BigInteger(1, secretKey)
+        val secretKeys = SecretKeys(curve.stdName, secretKey)
+        val mappingData = MappingData(4, secretKeys.publicKey)
+
+        val dynamicAuthenticationDataBytes = DynamicAuthenticationData(mappingData).bytes
+
+        val parsed = DynamicAuthenticationData(dynamicAuthenticationDataBytes.drop(2))
+        assertTrue(parsed.contents is MappingData)
+        val parsedMd = parsed.contents as MappingData
+        assertEquals(mappingData, parsedMd)
+        val pointFromMd = Point(curve, parsedMd.x, parsedMd.y)
+        assertEquals(publicKey, pointFromMd)
     }
 }
