@@ -1,5 +1,6 @@
 package com.id365.nfcsandbox.nfc.domainParameters
 
+import androidx.compose.ui.text.toLowerCase
 import com.id365.nfcsandbox.formatString
 import com.id365.nfcsandbox.toHexArray
 import org.junit.Assert.assertEquals
@@ -175,5 +176,18 @@ internal class PointTest {
         val eSharedSecretB = ifdEPK * BigInteger(1, icESK)
 
         assertEquals(eSharedSecretA, eSharedSecretB)
+    }
+
+    @Test
+    fun BigIntegerPaddingTest() {
+        val ox = "9e880f842905b8b3181f7af7caa9f0efb743847f44a306d2d28c1d9ec65df6db"
+        val oy = "7764b22277a2eddc3c265a9f018f9cb852e111b768b326904b59a0193776f094"
+        val x = BigInteger(1, ox.toHexArray())
+        val y = BigInteger(1, oy.toHexArray())
+        val sx = x.toByteArray().dropWhile { it == 0.toByte() }.formatString.toLowerCase()
+        val sy = y.toByteArray().dropWhile { it == 0.toByte() }.formatString.toLowerCase()
+
+        assertEquals(ox, sx)
+        assertEquals(oy, sy)
     }
 }

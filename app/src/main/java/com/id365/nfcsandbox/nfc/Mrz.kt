@@ -9,6 +9,8 @@ class Mrz(
         return doc + getCheckedNumber(doc) + dob + getCheckedNumber(dob) + doe + getCheckedNumber(doe)
     }
 
+    fun toByteArray(): ByteArray = toString().encodeToByteArray()
+
     companion object {
         private val weightingNumbers = listOf(7, 3, 1)
 

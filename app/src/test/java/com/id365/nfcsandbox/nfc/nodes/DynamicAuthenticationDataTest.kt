@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.spongycastle.jce.ECNamedCurveTable
 import java.math.BigInteger
 import kotlin.random.Random
 
@@ -65,7 +66,7 @@ class DynamicAuthenticationDataTest {
         val curve = BrainpoolP384r1()
         val secretKey = Random.nextBytes(32)
         val publicKey = curve.g * BigInteger(1, secretKey)
-        val secretKeys = SecretKeys(curve.stdName, secretKey)
+        val secretKeys = SecretKeys(ECNamedCurveTable.getParameterSpec(curve.stdName), seed = secretKey)
         val mappingData = MappingData(4, secretKeys.publicKey)
 
         val dynamicAuthenticationDataBytes = DynamicAuthenticationData(mappingData).bytes

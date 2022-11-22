@@ -38,7 +38,7 @@ import java.io.IOException
 internal class NfcProcessor(
     val activity: Activity,
     lfo: LifecycleOwner,
-    override val callback: ((status: String, index: Int, length: Int) -> Unit),
+    override val callback: ((status: String, index: Int, length: Int, response: Array<Byte>) -> Unit),
     private val coroutineDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val nfcAdapter: NfcAdapter? =
         (activity.getSystemService(Context.NFC_SERVICE) as NfcManager).defaultAdapter
@@ -118,8 +118,8 @@ internal class NfcProcessor(
     /**
      * Send a status message back to user interface for showing what is happening
      */
-    private fun reportStatus(status: String, index: Int, length: Int) {
-        callback(status, index, length)
+    private fun reportStatus(status: String, index: Int, length: Int, response: Array<Byte>) {
+        callback(status, index, length, response)
     }
 
     /**
@@ -173,7 +173,7 @@ internal class NfcProcessor(
                     val nextCommand = communicator.processNfc(request)
                     latestCommand = nextCommand
                     enableNfcForegroundDispatch()
-                    reportStatus("Connection failed", 0, 0)
+                    reportStatus("Connection failed", 0, 0, emptyArray())
                     break
                 }
                 val nextCommand = communicator.processNfc(request)
@@ -217,25 +217,26 @@ internal class NfcProcessor(
      *
      * @return A Pair with number of successfully processed messages and the messages themselves
      */
-    private fun processRequest(tag: NfcTag, fromServer: ProcessResponse): Pair<Int, Array<Array<Byte>>> {
+    private suspend fun processRequest(tag: NfcTag, fromServer: ProcessResponse): Pair<Int, Array<Array<Byte>>> {
         val nRequests = fromServer.requests.size
         val responses = mutableListOf<Array<Byte>>()
         for((index, request: ChipRequest) in fromServer.requests.withIndex())
         {
-            reportStatus(fromServer.status, index, nRequests)
 
-            val response = runCommand(tag, request)
+            delay(100L)
+            val (expected, response) = runCommand(tag, request)
+            reportStatus(fromServer.status, index, nRequests, response)
 
-            if (!response.first) {
+            if (!expected) {
                 Log.e(DebugTAG, "Incorrect tag response!")
-                return if (response.second.isNotEmpty()){
-                    responses.add(response.second)
+                return if (response.isNotEmpty()){
+                    responses.add(response)
                     Pair(index, responses.toTypedArray())
                 } else {
                     Pair(index, responses.toTypedArray())
                 }
             } else {
-                responses.add(response.second)
+                responses.add(response)
             }
         }
         return Pair(nRequests, responses.toTypedArray())

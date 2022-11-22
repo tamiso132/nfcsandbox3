@@ -1,18 +1,12 @@
 package com.id365.nfcsandbox
 
-import com.id365.nfcsandbox.nfc.domainParameters.BrainpoolP256r1
 import com.id365.nfcsandbox.nfc.domainParameters.BrainpoolP384r1
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.spongycastle.jce.provider.BouncyCastleProvider
 import java.math.BigInteger
-import java.security.AlgorithmParameters
-import java.security.spec.ECGenParameterSpec
-import java.security.spec.ECParameterSpec
-import java.util.stream.Stream
 import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)

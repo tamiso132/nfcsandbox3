@@ -1,6 +1,6 @@
 package com.id365.nfcsandbox.nfc.nodes
 
-import com.id365.nfcsandbox.nfc.domainParameters.Point
+import org.spongycastle.math.ec.ECPoint
 
 class EllipticCurvePoint(
     data: ByteArray
@@ -14,11 +14,11 @@ class EllipticCurvePoint(
         )
     )
 
-    constructor(ucpoint: Byte, point: Point): this(
-        byteArrayOf(
-            ucpoint,
-            *point.coordinates,
-        )
+    constructor(point: Byte, ecpoint: ECPoint) : this(
+        point,
+        ecpoint.xCoord.toBigInteger().toByteArray().dropWhile { it == 0.toByte() }
+            .toByteArray() + ecpoint.yCoord.toBigInteger().toByteArray()
+            .dropWhile { it == 0.toByte() }.toByteArray()
     )
 
     override val tag: Int

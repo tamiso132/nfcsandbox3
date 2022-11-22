@@ -10,6 +10,5 @@ class AuthenticationToken(val data: ByteArray): ITag {
     override val name: String
         get() = this.javaClass.simpleName
 
-    override val bytes: ByteArray
-        get() = byteArrayOf(tag.toByte(), len.toByte(), *data)
+    override val bytes: ByteArray = byteArrayOf(tag.toByte(), len.toByte(), *data)
 }

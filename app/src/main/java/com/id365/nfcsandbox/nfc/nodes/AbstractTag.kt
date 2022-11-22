@@ -13,11 +13,10 @@ abstract class AbstractTag(
 
     override val name: String
         get() = javaClass.simpleName
-    override val tag = input.take(1)[0].toInt()
+    final override val tag = input.take(1)[0].toInt()
     private val contents = input.drop(2)
     final override val len = contents.size
-    override val bytes: ByteArray
-        get() = byteArrayOf(tag.toByte(), len.toByte(), *contents.toByteArray())
+    override val bytes: ByteArray = byteArrayOf(tag.toByte(), len.toByte(), *contents.toByteArray())
 
     init {
         if (len < contents.size) {

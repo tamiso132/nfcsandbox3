@@ -2,7 +2,8 @@ package com.id365.nfcsandbox.nfc.nodes
 
 import android.util.Log
 import com.id365.nfcsandbox.CommonUtils.DebugTAG
-import com.id365.nfcsandbox.nfc.domainParameters.StandardizedDomainParameters
+import org.spongycastle.jce.ECNamedCurveTable
+import org.spongycastle.jce.spec.ECNamedCurveParameterSpec
 
 
 class PACEInfo(
@@ -10,11 +11,9 @@ class PACEInfo(
 ) : ITag {
     override val name: String
         get() = this.javaClass.simpleName
-    override val tag: Int
-        get() = 0x30
+    override val tag: Int = 0x30
     private val contents: ByteArray = input.drop(2).toByteArray()
-    override val len: Int
-        get() = contents.size
+    override val len: Int = contents.size
 
     constructor(input: List<Byte>) : this(input.toByteArray())
 
@@ -30,8 +29,8 @@ class PACEInfo(
     val Version: Integer
     val ParameterId: Integer
 
-    val domainParameters: StandardizedDomainParameters
-        get() = StandardizedDomainParameters(ParameterId)
+    val domainParameters: ECNamedCurveParameterSpec
+        get() = sdpMap[ParameterId.value.toInt()] ?: ECNamedCurveTable.getParameterSpec("unknown")
 
     init {
         val oidLen = input.take(2).takeLast(1)[0].toInt()
@@ -42,9 +41,6 @@ class PACEInfo(
         val remainingInput = input.drop(2).drop(oidLen)
         Version = Integer(remainingInput.take(3))
         ParameterId = Integer(remainingInput.takeLast(3))
-
-        val parameter = StandardizedDomainParameters(ParameterId).ec.stdName
-        Log.d(DebugTAG, "Parameters to use: $parameter")
     }
 
     override val bytes: ByteArray
@@ -55,4 +51,11 @@ class PACEInfo(
             *Version.bytes,
             *ParameterId.bytes
         )
+
+    companion object {
+        val sdpMap = mapOf(
+            13 to ECNamedCurveTable.getParameterSpec("brainpoolp256r1"),
+            16 to ECNamedCurveTable.getParameterSpec("brainpoolp384r1")
+        )
+    }
 }

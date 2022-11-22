@@ -35,8 +35,7 @@ class PACEOid(
         }
     }
 
-    val dotNotation: String
-    get() = dotNotation()
+    val dotNotation: String by lazy { dotNotation() }
 
     fun formattedName(): String {
         return PaceOids[dotNotation] ?: "Unknown OID"

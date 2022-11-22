@@ -21,7 +21,7 @@ abstract class NfcTag(private val tag: TagTechnology) {
      * @throws IOException when the operation fails for any reason
      */
     @Throws(IOException::class)
-    fun connect() {
+    open fun connect() {
         tag.connect()
     }
 

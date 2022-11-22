@@ -1,6 +1,7 @@
 package com.id365.nfcsandbox
 
 import android.app.Application
+import com.id365.nfcsandbox.communication.CommScope
 import com.id365.nfcsandbox.communication.FakeCommunicator
 import com.id365.nfcsandbox.communication.ICommunicator
 import com.id365.nfcsandbox.nfc.*
@@ -11,6 +12,7 @@ import com.id365.nfcsandbox.nfc.tags.NfcTagIsoDep
 import com.id365.nfcsandbox.viewmodel.*
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.koin.dsl.onClose
 
@@ -50,13 +52,17 @@ internal val appModule = module {
             lfo = params.get(),
         )
     }
-    single { params -> SecretKeys(spec = params.get()) }
-    single { params -> EphemeralSecretKeys(spec = params.get(), generator = params.get()) }
-    single { params -> AuthenticationKeys(
-        info = params.get(),
-        sharedSecret = params.get(),
-    ) }
-    single { PACEAuthenticationState() }
+
+    factory { CommScope() }
+    scope<CommScope> {
+        scoped { params -> ChosenAuth(params.get()) }
+        scoped { params -> SecretKeys(ec = params.get()) }
+        scoped { params -> EphemeralSecretKeys(ec = params.get(), generator = params.get()) }
+        scoped { params -> AuthenticationKeys(
+            info = params.get(),
+            sharedSecret = params.get(),
+        ) }
+    }
 
     factory { params -> NfcTagB(tag = params.get()) }
     factory { params -> NfcTagA(tag = params.get()) }

@@ -9,6 +9,5 @@ class MutualAuthenticationInputData(
     val tag = "7f49".toHexArray()
     val len = (oid.bytes.size + ecPoint.bytes.size).toByte()
 
-    val bytes: ByteArray
-    get() = tag + len + oid.bytes + ecPoint.bytes
+    val bytes: ByteArray = tag + len + oid.bytes + ecPoint.bytes
 }

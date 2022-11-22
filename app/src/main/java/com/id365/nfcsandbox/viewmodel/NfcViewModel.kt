@@ -15,7 +15,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.id365.nfcsandbox.CommonUtils.DebugTAG
+import com.id365.nfcsandbox.formatString
 import com.id365.nfcsandbox.nfc.INfcProcessor
+import com.id365.nfcsandbox.nfc.Mrz
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,9 +37,10 @@ internal class NfcViewModel(
 ) : INfcViewModel, LifecycleEventObserver, KoinComponent {
 
     private val alert : IAlertBoxViewModel by inject()
+    private val consoleViewModel: ConsoleViewModel by inject()
 
-    val updateMessage : ((status: String, index: Int, length: Int) -> Unit) = {
-            status, index, length ->
+    val updateMessage : ((status: String, index: Int, length: Int, response: Array<Byte>) -> Unit) = {
+            status, index, length, response ->
         alert.setText(
             caption = "Caption",
             details = status
@@ -56,6 +59,9 @@ internal class NfcViewModel(
             }
         }
         nfcEnabled.value = adapter != null && adapter.isEnabled
+        if (response.isNotEmpty()) {
+            consoleViewModel.addLine(response.formatString)
+        }
     }
 
     private val adapter = (activity.getSystemService(Context.NFC_SERVICE) as NfcManager).defaultAdapter
@@ -67,6 +73,10 @@ internal class NfcViewModel(
 
     override suspend fun handleIntent(intent: Intent) {
         nfcProcessor.resolveIntent(intent)
+    }
+
+    override fun handleHide() {
+        //
     }
 
     init {
@@ -102,13 +112,12 @@ internal class NfcViewModel(
         }
     }
 
-    override val mrzString: String
+    override val mrz: Mrz
         get() {
             val docNumber = mrzDocNumber.value
-            val doc = docNumber.padEnd(9 - docNumber.length, '<')
             val dob = mrzBirthDate.value
             val doe = mrzExpiryDate.value
-            return "$doc$dob$doe"
+            return Mrz(docNumber, dob, doe)
         }
 
     override fun close() {
@@ -119,10 +128,10 @@ internal class NfcViewModel(
     }
 
 
-    override val mrzDocNumber = mutableStateOf("EA0095745")
-    override val mrzBirthDate = mutableStateOf("880428")
-    override val mrzExpiryDate= mutableStateOf("270331")
-    override val docCANNumber = mutableStateOf("242346")
+    override val mrzDocNumber = mutableStateOf("XA0000002")
+    override val mrzBirthDate = mutableStateOf("820821")
+    override val mrzExpiryDate= mutableStateOf("270101")
+    override val docCANNumber = mutableStateOf("123456")
 
     override val inputBoxVisible = mutableStateOf(false)
 }

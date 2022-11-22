@@ -4,6 +4,8 @@ package com.id365.nfcsandbox.nfc.nodes
 class DataObject(
     input: ByteArray
 ): AbstractTag(input) {
+    constructor(input: List<Byte>): this(input.toByteArray())
+    constructor(input: Array<Byte>): this(input.toByteArray())
     override val name: String
         get() = "DataObject"
 

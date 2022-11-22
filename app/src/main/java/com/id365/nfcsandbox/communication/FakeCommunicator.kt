@@ -4,97 +4,109 @@ import android.util.Log
 import com.id365.nfcsandbox.CommonUtils.DebugTAG
 import com.id365.nfcsandbox.formatString
 import com.id365.nfcsandbox.nfc.*
-import com.id365.nfcsandbox.nfc.domainParameters.BrainpoolP384r1
-import com.id365.nfcsandbox.nfc.domainParameters.Point
-import com.id365.nfcsandbox.nfc.domainParameters.StandardizedDomainParameters.Companion.supportedParameters
 import com.id365.nfcsandbox.nfc.nodes.*
-import com.id365.nfcsandbox.toHexArray
 import com.id365.nfcsandbox.viewmodel.ConsoleViewModel
 import com.id365.nfcsandbox.viewmodel.INfcViewModel
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.get
-import org.koin.core.component.inject
+import org.koin.core.component.*
 import org.koin.core.parameter.parametersOf
+import org.koin.core.qualifier.named
+import org.koin.core.scope.Scope
 import java.math.BigInteger
+import kotlin.random.Random
 
+internal class CommScope: KoinScopeComponent {
+    override val scope: Scope by lazy { createScope(this) }
+}
 
 internal class FakeCommunicator : ICommunicator, KoinComponent {
 
-    private val consoleViewModel: ConsoleViewModel by inject()
     private val nfcViewModel: INfcViewModel by inject()
-    private val secretKeys: SecretKeys by inject()
 
     override suspend fun processNfc(processRequest: ProcessRequest): ProcessResponse {
-        Log.d(DebugTAG, "$processRequest")
 
-        for (response in processRequest.responses) {
-            consoleViewModel.addLine(response.asString())
+        val (st, sc) = if(processRequest.state.contains(',')) {
+            val split = processRequest.state.split(',')
+            Log.d(DebugTAG, "Continuing existing scope: ${split[1]}")
+            split
+        } else {
+            val scopeName = Random.nextBytes(8).formatString
+            Log.d(DebugTAG, "Creating new scope: $scopeName")
+            listOf("", scopeName)
         }
+        val state = mapping[st] ?: "derp"
+        val scope = getKoin().getOrCreateScope<CommScope>(sc)
 
-        val state = mapping[processRequest.state] ?: "derp"
+            try {
 
-        var bac: BAC?
+            when (state) {
+                nfcState.initial -> {
+                    Log.d(DebugTAG, "READ EF.CardAccess")
 
-        try {
+                    return ProcessResponse(
+                        state = "${nfcState.second},${scope.id}",
+                        requests = listOf(
 
-        when (state) {
-            nfcState.initial -> {
-                Log.d(DebugTAG, "READ EF.CardAccess")
+                            // Request the EF.CardAccess file that contains all PACEInfo details
 
-                return ProcessResponse(
-                    state = nfcState.second.toString(),
-                    requests = listOf(
-
-                        // Request the EF.CardAccess file that contains all PACEInfo details
-
-                        ChipRequest(
-                            apdu = ChipRequest.Apdu(
-                                cla = 0x00,
-                                ins = 0xb1.toByte(),
-                                p1 = 0x01,
-                                p2 = 0x1c,
-                                le = 0x00,
+                            ChipRequest(
+                                apdu = ChipRequest.Apdu(
+                                    cla = 0x00,
+                                    ins = 0xb1.toByte(),
+                                    p1 = 0x01,
+                                    p2 = 0x1c,
+                                    le = 0x00,
+                                ),
+                                sw1 = 0x90.toByte(),
+                                sw2 = 0x00,
                             ),
-                            sw1 = 0x90.toByte(),
-                            sw2 = 0x00,
                         ),
-                    ),
-                    status = "READ EF.CardAccess"
-                )
-            }
-            nfcState.second -> {
-                Log.d(DebugTAG, "CHOOSE PACE scheme, request Nonce, and exchange public keys")
+                        status = "READ EF.CardAccess"
+                    )
+                }
+                nfcState.second -> {
+                    Log.d(DebugTAG, "CHOOSE PACE scheme, request Nonce, and exchange public keys")
 
-                /**
-                 * When a supported PACEInfo is in the list returned from chip, 3 commands can be chained:
-                 * - Select first supported PACEInfo Oid and request this in MSE:Set AT command.
-                 * - Request Nonce
-                 * - Exchange public keys with IC
-                 *
-                 * Incase no support for PACE, or if none of the PACEInfos listed were supported,
-                 * we exit at this stage
-                 */
+                    /**
+                     * When a supported PACEInfo is in the list returned from chip, 3 commands can be chained:
+                     * - Select first supported PACEInfo Oid and request this in MSE:Set AT command.
+                     * - Request Nonce
+                     * - Exchange public keys with IC
+                     *
+                     * Incase no support for PACE, or if none of the PACEInfos listed were supported,
+                     * we exit at this stage
+                     */
 
-                val response = processRequest.responses[0].toByteArray()
-                val request = if (response[0] == 0x53.toByte()) {
-                    val dataObject = DataObject(response)
-                    val securityInfos = dataObject.children[0] as SecurityInfos
-                    val paceInfos = securityInfos.children as MutableList<PACEInfo>
-                    val oid = paceInfos[0].Oid
-
-                    val selectedPACEInfo = paceInfos.firstOrNull {
-                        it.domainParameters.ec.stdName in supportedParameters
+                    val parsedResponses = processRequest.responses.map {
+                        when (it[0]) {
+                            0x53.toByte() -> DataObject(it)
+                            0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
+                            else -> UnknownTag(it)
+                        }
                     }
-                    get<PACEAuthenticationState>().auth = selectedPACEInfo
-
-                    if (selectedPACEInfo != null) {
-                        get<SecretKeys>(parameters = { parametersOf(selectedPACEInfo.domainParameters.ec.stdName) })
-                    } else {
+                    val dataObject = parsedResponses.first {
+                        it is DataObject
+                    } as DataObject
+                    val securityInfos =
+                        dataObject.children.first { it is SecurityInfos } as SecurityInfos
+                    val paceInfos = securityInfos.children.filterIsInstance<PACEInfo>()
+                    val selectedPACEInfo =
+                        paceInfos.firstOrNull { it.domainParameters.name in supportedSpecs }
+                    if (selectedPACEInfo == null) {
                         Log.e(DebugTAG, "No supported PACEInfo available!")
-                        return ProcessResponse(state = nfcState.derp.toString(), isCompleted = true)
+                        return ProcessResponse(isCompleted = true, state = nfcState.derp.toString())
                     }
 
-                    ChipRequest(
+                    val oid = selectedPACEInfo.Oid
+                    scope.get<ChosenAuth>(parameters = {
+                        parametersOf(
+                            selectedPACEInfo
+                        )
+                    })
+                    Log.d(DebugTAG, "Generate keypair")
+                    scope.get<SecretKeys>(
+
+                        parameters = { parametersOf(selectedPACEInfo.domainParameters) })
+                    val request = ChipRequest(
                         apdu = ChipRequest.Apdu(
                             cla = 0,
                             ins = 0x22,
@@ -103,224 +115,245 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                             lc = 0xF,
                             data = byteArrayOf(
                                 0x80.toByte(), oid.len.toByte(), *oid.data,
-                                0x83.toByte(), 1, 1, // Use MRZ as password
+                                0x83.toByte(), 1, 1,
                             )
                         ),
                         sw1 = 0x90.toByte(),
                         sw2 = 0x0,
                     )
-
-                } else {
-                    ChipRequest("0084")
-                }
-                val dynamicAuthenticationData = DynamicAuthenticationData(
-                    MappingData(4, secretKeys.publicKey)
-                )
-                val sdadBytes = dynamicAuthenticationData.bytes.formatString
-                val sadBytesSize = sdadBytes.length
-                return ProcessResponse(
-                    state = nfcState.third.toString(),
-                    requests = listOf(
-                        request,
-                        ChipRequest("10860000027c00009000"),
-                        ChipRequest(
-                            apdu = ChipRequest.Apdu(
-                                cla = 0x10,
-                                ins = 0x86.toByte(),
-                                p1 = 0x0,
-                                p2 = 0x0,
-                                lc = dynamicAuthenticationData.bytes.size.toByte(),
-                                data = dynamicAuthenticationData.bytes,
-                                le = 0x0,
-                            ), 0x90.toByte(), 0x00
-                        )
-                    ),
-                    status = "Start PACE, Request Nonce, exchange public keys"
-                )
-            }
-
-            nfcState.third -> {
-                Log.d(DebugTAG, "Exchange ephemeral public keys")
-
-                /**
-                 * We receive a nonce, and the IC's public key.
-                 * Decrypt the nonce, and use the public key to
-                 * generate the shared secret and mapped generator
-                 */
-
-                val parsedResponses = processRequest.responses.map {
-                    when (it[0]) {
-                        0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
-                        else -> UnknownTag(it)
-                    }
-                }
-                for(response in parsedResponses) {
-                    Log.d(DebugTAG, "$response")
-                }
-                val dynamicAuthenticationData =
-                    parsedResponses.filterIsInstance<DynamicAuthenticationData>()
-                val nonceData = dynamicAuthenticationData.first {
-                    it.contents is EncryptedNonce
-                }.contents as EncryptedNonce
-                val publicKeyData = dynamicAuthenticationData.first {
-                    it.contents is MappingData
-                }.contents as MappingData
-
-                val password = Mrz(
-                    doc = nfcViewModel.mrzDocNumber.value,
-                    dob = nfcViewModel.mrzBirthDate.value,
-                    doe = nfcViewModel.mrzExpiryDate.value,
-                )
-                val canPassword = "123456"
-                val sha1 = Utils.generateSha1(canPassword.toString().toByteArray())
-                val kPI = Utils.kdfPI(sha1)
-                val nonce = AES(kPI).decrypt(nonceData.nonce)
-                val snonce = nonce.formatString
-                secretKeys.sharedSecret(publicKeyData.x + publicKeyData.y)
-                val mg = secretKeys.createMappedGenerator(nonce)
-
-                /**
-                 * Perform Key Agreement
-                 * Using the mapped generator we perform a new anonymous ECDH key agreement,
-                 * basically just repeating the process with a new set of keys from both ends
-                 */
-                val pace: PACEAuthenticationState = get()
-                val paceInfo = pace.auth!!
-
-                val ephemeralSecretKeys = get<EphemeralSecretKeys>(parameters = {
-                    parametersOf(
-                        secretKeys.curve.stdName,
-                        mg,
-                        paceInfo,
+                    Log.d(DebugTAG, "Generated request")
+                    val secretKeys: SecretKeys = scope.get()
+                    val p = secretKeys.publicKey.normalize()
+                    val dynamicAuthenticationData = DynamicAuthenticationData(
+                        MappingData(4, p.xCoord.toBigInteger(), p.yCoord.toBigInteger())
                     )
-                })
-                val pk = ephemeralSecretKeys.publicKey
-                val half = pk.size / 2
-                val point = Point(BrainpoolP384r1(), BigInteger(1, pk.take(half).toByteArray()), BigInteger(1, pk.drop(half).toByteArray()))
-                assert(point.isOnTheCurve())
-                val ephemeralAuthenticationData = DynamicAuthenticationData(
-                    EphemeralPublicKey(4, ephemeralSecretKeys.publicKey)
-                )
-                val aedb = ephemeralAuthenticationData.bytes.formatString
-                return ProcessResponse(
-                    state = nfcState.fourth.toString(),
-                    requests = listOf(
-                        ChipRequest(
-                            apdu = ChipRequest.Apdu(
-                                cla = 0x10,
-                                ins = 0x86.toByte(),
-                                p1 = 0x0,
-                                p2 = 0x0,
-                                lc = ephemeralAuthenticationData.bytes.size.toByte(),
-                                data = ephemeralAuthenticationData.bytes,
-                                le = 0x0,
-                            ), 0x90.toByte(), 0x00
-                        )
-                    ),
-                    status = "Exchange ephemeral public keys"
-                )
-            }
-            nfcState.fourth -> {
-                Log.d(DebugTAG, "Calculate AES encryption keys and exchange auth tokens")
-                /**
-                 * In this step, we have derived a new secret using the ephemeral ECDH key agreement.
-                 * We receive the IC's ephemeral public key and can use this to generate the new
-                 * shared secret. Finally, we also calculate the authentication token and send this
-                 * to the IC
-                 */
+                    Log.d(DebugTAG, "Normalized secret keys")
 
-                val parsedResponses = processRequest.responses.map {
-                    when (it[0]) {
-                        0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
-                        else -> UnknownTag(it)
-                    }
-                }
-                val pace: PACEAuthenticationState = get()
-                val paceInfo = pace.auth!!
-
-                val icEPK =
-                    parsedResponses.filterIsInstance<DynamicAuthenticationData>().first {
-                        it.contents is EphemeralPublicKey
-                    }.contents as EphemeralPublicKey
-
-                val ephemeralSecretKeys = get<EphemeralSecretKeys>()
-                val epkIC = (icEPK.x + icEPK.y).formatString
-                ephemeralSecretKeys.sharedSecret(icEPK.x, icEPK.y)
-
-                val eskssb = ephemeralSecretKeys.sharedSecretBytes.formatString
-                val ess = ephemeralSecretKeys.sharedSecret.x.toByteArray().formatString
-                val authenticationKeys : AuthenticationKeys = get(parameters = { parametersOf(paceInfo, ephemeralSecretKeys.sharedSecretBytes) })
-
-                val tIFD = MutualAuthenticationInputData(paceInfo.Oid, EllipticCurvePoint(4, icEPK.x + icEPK.y))
-                val stIFD = tIFD.bytes.formatString
-                val aesMAC = AESmac(authenticationKeys.KSmac)
-
-                val sKSenc = authenticationKeys.KSenc.formatString
-                val sKSmac = authenticationKeys.KSmac.formatString
-                val authToken = aesMAC.encrypt(tIFD.bytes)
-                val sAuthToken = authToken.formatString
-                val dynamicAuthenticationData = DynamicAuthenticationData(
-                    AuthenticationToken(authToken)
-                )
-
-                return ProcessResponse(
-                    state = nfcState.fifth.toString(),
-                    requests = listOf(
-                        ChipRequest(
-                            apdu = ChipRequest.Apdu(
-                                cla = 0x00,
-                                ins = 0x86.toByte(),
-                                p1 = 0x0,
-                                p2 = 0x0,
-                                lc = dynamicAuthenticationData.bytes.size.toByte(),
-                                data = dynamicAuthenticationData.bytes,
-                                le = 0x0
+                    return ProcessResponse(
+                        state = "${nfcState.third},${scope.id}",
+                        requests = listOf(
+                            request,
+                            ChipRequest(
+                                apdu = ChipRequest.Apdu(
+                                    cla = 0x10,
+                                    ins = 0x86.toByte(),
+                                    p1 = 0x0,
+                                    p2 = 0x0,
+                                    lc = 0x2,
+                                    data = byteArrayOf(0x7c, 0x0),
+                                    le = 0x0,
+                                ),
+                                0x90.toByte(), 0x0,
                             ),
-                            sw1 = 0x90.toByte(),
-                            sw2 = 0x0,
-                        )
-                    ),
-                    status = "Exchange authentication token"
-                )
-            }
-            nfcState.fifth -> {
-
-                val parsedResponses = processRequest.responses.map {
-                    when (it[0]) {
-                        0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
-                        else -> UnknownTag(it)
-                    }
+                            ChipRequest(
+                                apdu = ChipRequest.Apdu(
+                                    cla = 0x10,
+                                    ins = 0x86.toByte(),
+                                    p1 = 0x0,
+                                    p2 = 0x0,
+                                    lc = dynamicAuthenticationData.bytes.size.toByte(),
+                                    data = dynamicAuthenticationData.bytes,
+                                    le = 0x0,
+                                ), 0x90.toByte(), 0x00
+                            ),
+                        ),
+                        status = "Start PACE, Request Nonce, exchange public keys"
+                    )
                 }
-                val authTokenIC = parsedResponses.filterIsInstance<DynamicAuthenticationData>().first {
-                    it.contents is AuthenticationToken
-                }.contents as AuthenticationToken
-                val authToken = authTokenIC.data
-                val sAuthToken = authToken.formatString
 
-                val pace: PACEAuthenticationState = get()
-                val paceInfo = pace.auth!!
-                val ephemeralSecretKeys: EphemeralSecretKeys = get()
+                nfcState.third -> {
+                    Log.d(DebugTAG, "Exchange ephemeral public keys")
 
-                val tIC = MutualAuthenticationInputData(paceInfo.Oid, EllipticCurvePoint(4, ephemeralSecretKeys.publicKey)).bytes
-                val stIC = tIC.formatString
-                val authKeys: AuthenticationKeys = get()
-                val encryptor = AESmac(authKeys.KSmac)
-                val verifyToken = encryptor.encrypt(tIC)
-                val sVerifyToken = verifyToken.formatString
+                    /**
+                     * We receive a nonce, and the IC's public key.
+                     * Decrypt the nonce, and use the public key to
+                     * generate the shared secret and mapped generator
+                     */
 
-                assert(verifyToken.contentEquals(authToken))
+                    val parsedResponses = processRequest.responses.map {
+                        when (it[0]) {
+                            0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
+                            else -> UnknownTag(it)
+                        }
+                    }
+                    /*for (response in parsedResponses) {
+                        Log.d(DebugTAG, "$response")
+                    }*/
+                    val dynamicAuthenticationData =
+                        parsedResponses.filterIsInstance<DynamicAuthenticationData>()
+                    val nonceData = dynamicAuthenticationData.first {
+                        it.contents is EncryptedNonce
+                    }.contents as EncryptedNonce
+                    val publicKeyData = dynamicAuthenticationData.first {
+                        it.contents is MappingData
+                    }.contents as MappingData
 
-                return ProcessResponse(isCompleted = true)
+                    val password = Mrz(
+                        doc = nfcViewModel.mrzDocNumber.value,
+                        dob = nfcViewModel.mrzBirthDate.value,
+                        doe = nfcViewModel.mrzExpiryDate.value,
+                    )
+                    //val sPassword = "EA001004207040322701105"
+                    val canPassword = "538563"
+                    //val kPI = canPassword.toByteArray()
+                    val sha1 = Utils.generateSha1(password.toByteArray())
+                    val kPI = Utils.kdfPI(sha1)
+                    val nonce = AES(kPI).decrypt(nonceData.nonce)
+                    val inonce = BigInteger(1, nonce)
+                    val secretKeys: SecretKeys = scope.get()
+                    val pkd = secretKeys.ec.curve.createPoint(publicKeyData.x, publicKeyData.y)
+                    val ss = secretKeys.sharedSecret(pkd)
+                    val mg = secretKeys.ec.g.multiply(inonce).add(ss)
+
+                    /**
+                     * Perform Key Agreement
+                     * Using the mapped generator we perform a new anonymous ECDH key agreement,
+                     * basically just repeating the process with a new set of keys from both ends
+                     */
+                    val paceInfo: PACEInfo =
+                        scope.get<ChosenAuth>().paceInfo
+
+                    val ephemeralSecretKeys: EphemeralSecretKeys =
+                        scope.get(parameters = {
+                            parametersOf(
+                                secretKeys.ec,
+                                mg,
+                                paceInfo,
+                            )
+                        })
+                    val p = ephemeralSecretKeys.publicKey.normalize()
+                    val ephemeralAuthenticationData = DynamicAuthenticationData(
+                        EphemeralPublicKey(4, p.xCoord.toBigInteger(), p.yCoord.toBigInteger())
+                    )
+                    return ProcessResponse(
+                        state = "${nfcState.fourth},${scope.id}",
+                        requests = listOf(
+                            ChipRequest(
+                                apdu = ChipRequest.Apdu(
+                                    cla = 0x10,
+                                    ins = 0x86.toByte(),
+                                    p1 = 0x0,
+                                    p2 = 0x0,
+                                    lc = ephemeralAuthenticationData.bytes.size.toByte(),
+                                    data = ephemeralAuthenticationData.bytes,
+                                    le = 0x0,
+                                ), 0x90.toByte(), 0x00
+                            )
+                        ),
+                        status = "Exchange ephemeral public keys"
+                    )
+                }
+                nfcState.fourth -> {
+                    Log.d(DebugTAG, "Calculate AES encryption keys and exchange auth tokens")
+                    /**
+                     * In this step, we have derived a new secret using the ephemeral ECDH key agreement.
+                     * We receive the IC's ephemeral public key and can use this to generate the new
+                     * shared secret. Finally, we also calculate the authentication token and send this
+                     * to the IC
+                     */
+
+                    val parsedResponses = processRequest.responses.map {
+                        when (it[0]) {
+                            0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
+                            else -> UnknownTag(it)
+                        }
+                    }
+                    val paceInfo: PACEInfo =
+                        scope.get<ChosenAuth>().paceInfo
+
+                    val icEPK =
+                        parsedResponses.filterIsInstance<DynamicAuthenticationData>().first {
+                            it.contents is EphemeralPublicKey
+                        }.contents as EphemeralPublicKey
+
+                    val ephemeralSecretKeys =
+                        scope.get<EphemeralSecretKeys>()
+                    val p = ephemeralSecretKeys.ec.curve.createPoint(icEPK.x, icEPK.y)
+                    val ss = ephemeralSecretKeys.sharedSecret(p).normalize()
+                    //val sss = ss.xCoord.toBigInteger().formatString
+                    val authenticationKeys: AuthenticationKeys =
+                        scope.get(
+                            parameters = { parametersOf(paceInfo, ss) })
+
+                    val tIFD = MutualAuthenticationInputData(paceInfo.Oid, EllipticCurvePoint(4, p))
+                    //val sECP = EllipticCurvePoint(4, p).bytes.formatString
+                    //val stIFD = tIFD.bytes.formatString
+                    val aesMAC = AESmac(authenticationKeys.KSmac)
+
+                    val authToken = aesMAC.encrypt(tIFD.bytes)
+                    val dynamicAuthenticationData = DynamicAuthenticationData(
+                        AuthenticationToken(authToken)
+                    )
+
+                    return ProcessResponse(
+                        state = "${nfcState.fifth},${scope.id}",
+                        requests = listOf(
+                            ChipRequest(
+                                apdu = ChipRequest.Apdu(
+                                    cla = 0x00,
+                                    ins = 0x86.toByte(),
+                                    p1 = 0x0,
+                                    p2 = 0x0,
+                                    lc = dynamicAuthenticationData.bytes.size.toByte(),
+                                    data = dynamicAuthenticationData.bytes,
+                                    le = 0x0
+                                ),
+                                sw1 = 0x90.toByte(),
+                                sw2 = 0x0,
+                            )
+                        ),
+                        status = "Exchange authentication token"
+                    )
+                }
+                nfcState.fifth -> {
+
+                    val parsedResponses = processRequest.responses.map {
+                        when (it[0]) {
+                            0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
+                            else -> UnknownTag(it)
+                        }
+                    }
+                    val authTokenIC =
+                        parsedResponses.filterIsInstance<DynamicAuthenticationData>().first {
+                            it.contents is AuthenticationToken
+                        }.contents as AuthenticationToken
+                    val authToken = authTokenIC.data
+
+                    val paceInfo: PACEInfo =
+                        scope.get<ChosenAuth>().paceInfo
+                    val ephemeralSecretKeys: EphemeralSecretKeys = scope.get()
+
+                    val tIC = MutualAuthenticationInputData(
+                        paceInfo.Oid,
+                        EllipticCurvePoint(4, ephemeralSecretKeys.publicKey.normalize())
+                    ).bytes
+                    val stIC = tIC.formatString
+                    val authKeys: AuthenticationKeys = scope.get()
+                    val encryptor = AESmac(authKeys.KSmac)
+                    val sKSmac = authKeys.KSmac.formatString
+                    val sKSenc = authKeys.KSenc.formatString
+                    val verifyToken = encryptor.encrypt(tIC)
+
+                    assert(verifyToken.contentEquals(authToken))
+
+                    scope.close()
+                    return ProcessResponse(isCompleted = true)
+                }
+
+                nfcState.derp -> {
+                    Log.d(
+                        DebugTAG,
+                        "Lol derp, here we could in theory verify the auth token sent by IC but I'm not gonna bother for a sandbox"
+                    )
+                }
             }
-
-            nfcState.derp -> {
-                Log.d(DebugTAG, "Lol derp, here we could in theory verify the auth token sent by IC but I'm not gonna bother for a sandbox")
-            }
-        }
-        } catch(e: Exception) {
+        } catch (e: Exception) {
             Log.e(DebugTAG, "Error occured during transaction: $e")
+            scope.close()
             return ProcessResponse(isCompleted = true)
         }
+        Log.d(DebugTAG, "Closing the scope ${scope.id}")
+        scope.close()
         return ProcessResponse(isCompleted = true)
     }
 
@@ -350,6 +383,11 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
             "${nfcState.fourth}" to nfcState.fourth,
             "${nfcState.fifth}" to nfcState.fifth,
             "${nfcState.derp}" to nfcState.derp
+        )
+
+        private val supportedSpecs = listOf(
+            "brainpoolp256r1",
+            "brainpoolp384r1"
         )
     }
 }

@@ -1,45 +1,42 @@
 package com.id365.nfcsandbox.nfc.nodes
 
 import com.id365.nfcsandbox.formatString
-import com.id365.nfcsandbox.nfc.domainParameters.Point
+import java.math.BigInteger
 
-class EphemeralPublicKey(
+open class EphemeralPublicKey(
     val point: Byte,
-    val x: ByteArray,
-    val y: ByteArray,
+    val x: BigInteger,
+    val y: BigInteger,
 ) : ITag {
     constructor(input: List<Byte>) : this(input.toByteArray())
     constructor(input: ByteArray): this(
         point = input.first(),
-        x = input.drop(1).take((input.size-1)/2).toByteArray(),
-        y = input.drop(1).drop((input.size-1)/2).toByteArray()
+        x = BigInteger(1, input.drop(1).take((input.size-1)/2).toByteArray()),
+        y = BigInteger(1, input.drop(1).drop((input.size-1)/2).toByteArray())
     )
 
     constructor(point: Byte, publicKey: ByteArray) : this(
         byteArrayOf(point, *publicKey)
     )
 
-    constructor(ucpoint: Byte, point: Point): this(
-        byteArrayOf(
-            ucpoint,
-            *point.coordinates,
-        )
-    )
-
-    override val name: String
-        get() = javaClass.simpleName
-    override val tag: Int
-        get() = 0x83
-    override val len: Int
-        get() = 1 + x.size + y.size
-    override val bytes: ByteArray
-        get() = byteArrayOf(tag.toByte(), len.toByte(), point, *x, *y)
+    override val name: String = javaClass.simpleName
+    override val tag: Int = 0x83
+    override val len: Int = 1 + x.toByteArray().size + y.toByteArray().size
+    override val bytes: ByteArray = byteArrayOf(tag.toByte(), len.toByte(), point, *x.toByteArray(), *y.toByteArray())
 
     override fun toString(): String = "$name, point: $point x: ${x.formatString}, y: ${y.formatString}"
 
     override fun equals(other: Any?): Boolean {
         return if (other is MappingData) {
-            point == other.point && x.contentEquals(other.x) && y.contentEquals(other.y)
+            point == other.point && x == other.x && y == other.y
         } else false
     }
+
+    override fun hashCode(): Int {
+        var result = point.toInt()
+        result = 31 * result + x.hashCode()
+        result = 31 * result + y.hashCode()
+        return result
+    }
 }
+

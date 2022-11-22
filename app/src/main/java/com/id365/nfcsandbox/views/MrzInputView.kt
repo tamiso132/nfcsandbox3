@@ -55,8 +55,11 @@ fun MrzInputView(
 
             Button(
                 modifier = Modifier.align(Alignment.BottomCenter),
-                onClick = { model.inputBoxVisible.value = false }) {
-                Text("Hide settings")
+                onClick = {
+                    model.inputBoxVisible.value = false
+                    model.handleHide()
+                }) {
+                Text("Save settings")
             }
         } else {
             Button(

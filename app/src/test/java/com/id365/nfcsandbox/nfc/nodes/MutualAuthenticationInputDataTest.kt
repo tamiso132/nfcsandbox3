@@ -12,6 +12,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.spongycastle.jce.ECNamedCurveTable
+import java.math.BigInteger
 
 @RunWith(RobolectricTestRunner::class)
 class MutualAuthenticationInputDataTest {
@@ -44,24 +46,24 @@ class MutualAuthenticationInputDataTest {
 
     @Test
     fun testCreateKeys() {
-
+        val ec = ECNamedCurveTable.getParameterSpec(BrainpoolP256r1().stdName)
         val ephemeralSecretKeys = EphemeralSecretKeys(
-            spec = BrainpoolP256r1().stdName,
-            generator = Point(
-                curve = BrainpoolP256r1(),
-                x = "8CED63C91426D4F0EB1435E7CB1D74A46723A0AF21C89634F65A9AE87A9265E2".toHexArray(),
-                y = "8C879506743F8611AC33645C5B985C80B5F09A0B83407C1B6A4D857AE76FE522".toHexArray()
+            ec = ec,
+            generator = ec.curve.createPoint(
+                BigInteger(1, "8CED63C91426D4F0EB1435E7CB1D74A46723A0AF21C89634F65A9AE87A9265E2".toHexArray()),
+                BigInteger(1, "8C879506743F8611AC33645C5B985C80B5F09A0B83407C1B6A4D857AE76FE522".toHexArray())
             ),
             seed = "A73FB703AC1436A18E0CFA5ABB3F7BEC7A070E7A6788486BEE230C4A22762595".toHexArray()
         )
-        ephemeralSecretKeys.sharedSecret("9E880F842905B8B3181F7AF7CAA9F0EFB743847F44A306D2D28C1D9EC65DF6DB7764B22277A2EDDC3C265A9F018F9CB852E111B768B326904B59A0193776F094".toHexArray())
+        val point = ephemeralSecretKeys.generator.multiply(BigInteger(1, "107CF58696EF6155053340FD633392BA81909DF7B9706F226F32086C7AFF974A".toHexArray())).normalize()
+        val ss = ephemeralSecretKeys.sharedSecret(point)
 
         val authenticationKeys = AuthenticationKeys(
             PACEInfo(
                 oid = PACEOid("id-PACE-ECDH-GM-AES-CBC-CMAC-128"),
                 version = Integer(2),
                 parameterId = Integer(16)
-            ), ephemeralSecretKeys.sharedSecretBytes
+            ), ss
         )
 
 

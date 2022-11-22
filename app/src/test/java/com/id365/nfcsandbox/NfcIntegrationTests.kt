@@ -9,9 +9,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.id365.nfcsandbox.CommonUtils.DebugTAG
+import com.id365.nfcsandbox.communication.CommScope
 import com.id365.nfcsandbox.communication.FakeCommunicator
 import com.id365.nfcsandbox.communication.ICommunicator
 import com.id365.nfcsandbox.nfc.*
+import com.id365.nfcsandbox.nfc.Utils.kdfAES256
 import com.id365.nfcsandbox.nfc.Utils.kdfAES256mac
 import com.id365.nfcsandbox.nfc.domainParameters.BrainpoolP384r1
 import com.id365.nfcsandbox.nfc.domainParameters.Point
@@ -30,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
+import org.koin.core.qualifier.named
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.mockito.Mockito.*
@@ -55,6 +58,7 @@ class NfcIntegrationTests {
     var epkIFD: Point = ec.g
     var eSharedSecret: Point = ec.g
     var ksMAC = byteArrayOf(0)
+    var ksENC = byteArrayOf(0)
     var tIC = byteArrayOf(0)
     var success = false
 
@@ -134,7 +138,7 @@ class NfcIntegrationTests {
         })).thenAnswer {
             DynamicAuthenticationData(
                 "82".toHexArray() + MappingData(
-                    0x04.toByte(), pkIC,
+                    0x04.toByte(), pkIC.coordinates,
                 ).bytes.drop(1)
             ).bytes + "9000".toHexArray()
         }
@@ -160,12 +164,13 @@ class NfcIntegrationTests {
                 val icEPK = epkIC
                 eSharedSecret = ess
                 ksMAC = kdfAES256mac(eSharedSecret.x.toByteArray())
+                ksENC = kdfAES256(eSharedSecret.x.toByteArray())
             }
             return@argThat parsed.contents is EphemeralPublicKey
         })).thenAnswer {
             DynamicAuthenticationData(
                 "84".toHexArray() + EphemeralPublicKey(
-                    0x04.toByte(), epkIC,
+                    0x04.toByte(), epkIC.coordinates,
                 ).bytes.drop(1)
             ).bytes + "9000".toHexArray()
         }
@@ -187,10 +192,11 @@ class NfcIntegrationTests {
                 val icEPK = epkIC
                 val inputDataForTifd = MutualAuthenticationInputData(
                     oid = PACEOid("id-PACE-ECDH-GM-AES-CBC-CMAC-256"),
-                    ecPoint = EllipticCurvePoint(0x4, icEPK)
+                    ecPoint = EllipticCurvePoint(0x4, icEPK.coordinates)
                 ).bytes
                 val stIFD = inputDataForTifd.formatString
                 val sksMAC = ksMAC.formatString
+                val sksENC = ksENC.formatString
                 val encryptor = AESmac(ksMAC)
                 val verify = encryptor.encrypt(inputDataForTifd).formatString
 
@@ -201,7 +207,7 @@ class NfcIntegrationTests {
                 val ifdEPK = epkIFD
                 val inputDataFortIC = MutualAuthenticationInputData(
                     oid = PACEOid("id-PACE-ECDH-GM-AES-CBC-CMAC-256"),
-                    ecPoint = EllipticCurvePoint(0x4, ifdEPK)
+                    ecPoint = EllipticCurvePoint(0x4, ifdEPK.coordinates)
                 ).bytes
                 val sInputDataForIC = inputDataFortIC.formatString
                 val tokenIC = encryptor.encrypt(inputDataFortIC)
@@ -247,9 +253,9 @@ class NfcIntegrationTests {
      * Simplify the creation of NfcProcessor for tests
      */
     private fun setup_nfc_processor(
-        callback: ((status: String, index: Int, length: Int) -> Unit) = {
-                message: String, progress: Int, total: Int ->
-            Log.d(DebugTAG, "$message: $progress/$total")
+        callback: ((status: String, index: Int, length: Int, response: Array<Byte>) -> Unit) = {
+                message: String, progress: Int, total: Int, response: Array<Byte> ->
+            Log.d(DebugTAG, "$message: $progress/$total ($response)")
         }
     ): NfcProcessor {
 
@@ -287,22 +293,18 @@ class NfcIntegrationTests {
                     }
                     single<INfcViewModel> { nfc }
                     single { ConsoleViewModel() }
-                    single { params ->
-                        SecretKeys(
-                            spec = params.get(),
-                        )
+
+                    factory { CommScope() }
+                    scope<CommScope> {
+                        scoped { params -> ChosenAuth(params.get()) }
+                        scoped { params -> SecretKeys(ec = params.get()) }
+                        scoped { params -> EphemeralSecretKeys(ec = params.get(), generator = params.get()) }
+                        scoped { params -> AuthenticationKeys(
+                            info = params.get(),
+                            sharedSecret = params.get(),
+                        ) }
                     }
-                    single { params ->
-                        EphemeralSecretKeys(
-                            spec = params.get(),
-                            generator = params.get(),
-                        )
-                    }
-                    single { params -> AuthenticationKeys(
-                        info = params.get(),
-                        sharedSecret = params.get(),
-                    ) }
-                    single { PACEAuthenticationState() }
+
                     single { NfcTagIsoDep(tag = mockedTag) }
                 },
             )

@@ -46,3 +46,16 @@ internal val ByteArray.formatString: String
 
 internal val List<Byte>.formatString: String
     get() = toByteArray().formatString
+
+internal val Array<Byte>.formatString: String
+    get() = toByteArray().formatString
+
+internal val BigInteger.formatString: String
+    get() = toByteArray().formatString
+
+internal fun BigInteger.toUByteArray(): ByteArray {
+    val ba = toByteArray()
+    return if (ba[0] == 0.toByte()) {
+        ba.drop(1).toByteArray()
+    } else ba
+}

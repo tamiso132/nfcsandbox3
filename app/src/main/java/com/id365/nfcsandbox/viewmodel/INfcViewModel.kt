@@ -2,6 +2,7 @@ package com.id365.nfcsandbox.viewmodel
 
 import android.content.Intent
 import androidx.compose.runtime.MutableState
+import com.id365.nfcsandbox.nfc.Mrz
 import java.io.Closeable
 
 /**
@@ -29,6 +30,8 @@ interface INfcViewModel {
      */
     suspend fun handleIntent(intent: Intent)
 
+    fun handleHide()
+
     /**
      * Close the view model and clean up any stray resources
      */
@@ -39,7 +42,7 @@ interface INfcViewModel {
     val mrzExpiryDate:MutableState<String>
     val docCANNumber: MutableState<String>
 
-    val mrzString: String
+    val mrz: Mrz
 
     val inputBoxVisible: MutableState<Boolean>
 }
