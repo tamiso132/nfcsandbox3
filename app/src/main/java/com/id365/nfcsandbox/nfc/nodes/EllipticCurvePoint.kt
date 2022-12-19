@@ -23,4 +23,6 @@ class EllipticCurvePoint(
 
     override val tag: Int
         get() = 0x86
+    override val children: List<ITag>
+        get() = emptyList()
 }

@@ -7,6 +7,7 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import com.id365.nfcsandbox.viewmodel.ConsoleViewModel
 import org.koin.core.context.GlobalContext.get
 
@@ -18,7 +19,7 @@ fun ConsoleView(
 
     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         for (line in lines) {
-            Text(text = line)
+            line.ToText()
         }
     }
 }

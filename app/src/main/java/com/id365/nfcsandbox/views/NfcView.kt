@@ -12,6 +12,7 @@ import androidx.compose.material.Button
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.id365.nfcsandbox.getActivity
+import com.id365.nfcsandbox.viewmodel.ConsoleViewModel
 import com.id365.nfcsandbox.viewmodel.INfcViewModel
 import org.koin.core.context.GlobalContext.get
 import org.koin.core.parameter.parametersOf
@@ -37,12 +39,16 @@ internal fun NfcView(
 ) {
     val context = LocalContext.current
     if (model.nfcSupported) {
-        Box(
-            contentAlignment = Alignment.Center, modifier = Modifier
-                .fillMaxSize()
-                .background(color = MaterialTheme.colors.background)
-        ) {
-            Text("Put NFC chip against phone")
+        val console: ConsoleViewModel by get().inject()
+        val lines by console.linesOfText
+        if (lines.isEmpty()) {
+            Box(
+                contentAlignment = Alignment.Center, modifier = Modifier
+                    .fillMaxSize()
+                    .background(color = MaterialTheme.colors.background)
+            ) {
+                Text("Put NFC chip against phone")
+            }
         }
         if (!model.nfcEnabled.value)
             Box(

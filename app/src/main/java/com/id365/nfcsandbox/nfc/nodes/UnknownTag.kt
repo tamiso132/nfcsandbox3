@@ -12,6 +12,7 @@ class UnknownTag(val data: ByteArray): ITag {
     override val len: Int = data[1].toInt()
     private val contents = data.drop(2).toByteArray()
     override val bytes: ByteArray = data
+    override val children: List<ITag> = emptyList()
 
     private val tagFormatted = tag.toUByte().toString(radix = 16).padStart(2, '0')
     private val lenFormatted = len.toUByte().toString(radix = 16).padStart(2, '0')

@@ -13,4 +13,6 @@ class Integer(
     override val len = input[1].toInt()
     val value = input[2]
     override val bytes: ByteArray = input
+    override val children: List<ITag>
+        get() = emptyList()
 }

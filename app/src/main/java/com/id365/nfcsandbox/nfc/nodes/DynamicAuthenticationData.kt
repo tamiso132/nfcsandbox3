@@ -16,15 +16,15 @@ class DynamicAuthenticationData(
     override val tag: Int
         get() = 0x7C
     override val len: Int
-        get() = contents.bytes.size
-    val contents: ITag
+        get() = children.sumOf { it.len }
+    override val children: List<ITag>
 
     init {
         val tag = data[0].toUByte().toInt()
         val tagLen = data[1].toUByte().toInt()
         val data = data.drop(2).take(tagLen)
         val remaining = data.drop(2).drop(tagLen)
-        contents = when (tag) {
+        val contents = when (tag) {
             0x80 -> EncryptedNonce(data)
             0x81,
             0x82 -> MappingData(data)
@@ -34,10 +34,22 @@ class DynamicAuthenticationData(
             0x86 -> AuthenticationToken(data)
             else -> UnknownTag(data)
         }
+        children = listOf(contents)
         if (remaining.size == 2 && remaining.formatString != "9000") {
             Log.w(DebugTAG, "Error: ${remaining.formatString}")
         }
+
     }
 
-    override val bytes: ByteArray = byteArrayOf(tag.toByte(), len.toByte(), *contents.bytes)
+    override val bytes: ByteArray = byteArrayOf(tag.toByte(), len.toByte(), *children.joinTags())
+}
+
+private fun List<ITag>.joinTags(): ByteArray = toTypedArray().map { it.bytes }.join()
+
+private fun List<ByteArray>.join(): ByteArray {
+    var e = first()
+    for(item in this.drop(1)) {
+        e += item
+    }
+    return e
 }

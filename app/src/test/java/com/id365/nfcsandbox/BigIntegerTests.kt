@@ -16,4 +16,11 @@ class BigIntegerTests {
 
         assertTrue(true)
     }
+
+    @Test
+    fun testAddTwoByteArrays() {
+        val a = "derp".toByteArray()
+        val b = "herp".toByteArray()
+        val added = a + b
+    }
 }

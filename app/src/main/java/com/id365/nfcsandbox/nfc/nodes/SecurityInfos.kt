@@ -8,7 +8,7 @@ class SecurityInfos(
         get() = "SecurityInfos"
     constructor(input: List<Byte>) : this(input.toByteArray())
 
-    val children: MutableList<ITag> = mutableListOf()
+    override val children: MutableList<ITag> = mutableListOf()
 
     init {
         var remainder = input.toList()

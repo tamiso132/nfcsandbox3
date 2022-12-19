@@ -11,7 +11,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.nfcsandbox.BuildConfig
 import com.id365.nfcsandbox.viewmodel.IAlertBoxViewModel
 import org.koin.core.context.GlobalContext.get
 
@@ -24,61 +23,71 @@ internal fun AlertBoxView(
     modifier: Modifier = Modifier,
     model: IAlertBoxViewModel = get().get(),
 ) {
-    Box(modifier = modifier.fillMaxSize().padding(
-        horizontal = 30.dp,
-        vertical = 30.dp,
-    )) {
-        Card(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
-            backgroundColor = MaterialTheme.colors.background,
-            elevation = 20.dp,
+    val visible = model.visible.value
+    if (visible == true) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .padding(
+                    horizontal = 30.dp,
+                    vertical = 30.dp,
+                )
         ) {
             Card(
                 modifier = Modifier
-                    .padding(
-                        horizontal = 15.dp,
-                        vertical = 25.dp,
-                    ),
-                backgroundColor = MaterialTheme.colors.surface,
-                elevation = 0.dp
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .clickable {
+                        model.visible.postValue(false)
+                    },
+                backgroundColor = MaterialTheme.colors.background,
+                elevation = 20.dp,
             ) {
-                Column(
-                    verticalArrangement = Arrangement.SpaceEvenly,
+                Card(
                     modifier = Modifier
-                        .padding(vertical = 20.dp)
+                        .padding(
+                            horizontal = 15.dp,
+                            vertical = 25.dp,
+                        ),
+                    backgroundColor = MaterialTheme.colors.surface,
+                    elevation = 0.dp
                 ) {
-                    Text(
-                        text = model.caption.value,
-                        color = MaterialTheme.colors.onSurface,
-                        style = MaterialTheme.typography.h6,
+                    Column(
+                        verticalArrangement = Arrangement.SpaceEvenly,
                         modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(bottom = 5.dp)
-                    )
-                    Text(
-                        text = model.details.value,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(horizontal = 30.dp),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.body1,
-                        color = MaterialTheme.colors.onBackground,
-                    )
-                    model.progress.value?.let {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        if (it < 0)
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .align(Alignment.CenterHorizontally)
-                            )
-                        else
-                            LinearProgressIndicator(
-                                progress = it,
-                                modifier = Modifier
-                                    .align(Alignment.CenterHorizontally)
-                            )
+                            .padding(vertical = 20.dp)
+                    ) {
+                        Text(
+                            text = model.caption.value,
+                            color = MaterialTheme.colors.onSurface,
+                            style = MaterialTheme.typography.h6,
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(bottom = 5.dp)
+                        )
+                        Text(
+                            text = model.details.value,
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(horizontal = 30.dp),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.body1,
+                            color = MaterialTheme.colors.onBackground,
+                        )
+                        model.progress.value?.let {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            if (it < 0)
+                                LinearProgressIndicator(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                )
+                            else
+                                LinearProgressIndicator(
+                                    progress = it,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterHorizontally)
+                                )
+                        }
                     }
                 }
             }

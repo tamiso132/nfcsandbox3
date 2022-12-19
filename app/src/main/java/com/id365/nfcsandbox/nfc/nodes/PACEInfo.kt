@@ -28,6 +28,8 @@ class PACEInfo(
     val Oid: PACEOid
     val Version: Integer
     val ParameterId: Integer
+    override val children: List<ITag>
+        get() = emptyList()
 
     val domainParameters: ECNamedCurveParameterSpec
         get() = sdpMap[ParameterId.value.toInt()] ?: ECNamedCurveTable.getParameterSpec("unknown")

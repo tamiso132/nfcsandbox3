@@ -31,6 +31,8 @@ open class MappingData(
     override val tag: Int = 0x81
     override val len: Int = 1 + x.toUByteArray().size + y.toUByteArray().size
     override val bytes: ByteArray = byteArrayOf(tag.toByte(), len.toByte(), point, *x.toUByteArray(), *y.toUByteArray())
+    override val children: List<ITag>
+        get() = emptyList()
 
     override fun toString(): String = "$name, point: $point x: ${x.formatString}, y: ${y.formatString}"
 

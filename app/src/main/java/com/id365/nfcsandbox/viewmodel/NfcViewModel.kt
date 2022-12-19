@@ -61,6 +61,7 @@ internal class NfcViewModel(
         nfcEnabled.value = adapter != null && adapter.isEnabled
         if (response.isNotEmpty()) {
             consoleViewModel.addLine(response.formatString)
+            consoleViewModel.addLine(response)
         }
     }
 
@@ -76,11 +77,31 @@ internal class NfcViewModel(
     }
 
     override fun handleHide() {
-        //
+        val prefs = activity.getSharedPreferences("365id_NfcSandbox_SharedPrefs", Context.MODE_PRIVATE)
+
+        prefs.edit().putString("mrzDocNumber", mrzDocNumber.value).apply()
+        prefs.edit().putString("mrzDateOfBirth", mrzBirthDate.value).apply()
+        prefs.edit().putString("mrzDateOfExpiry", mrzExpiryDate.value).apply()
+        prefs.edit().putString("mrzCANnumber", docCANNumber.value).apply()
     }
+
+    override val mrzDocNumber = mutableStateOf("XA0000002")
+    override val mrzBirthDate = mutableStateOf("820821")
+    override val mrzExpiryDate= mutableStateOf("270101")
+    override val docCANNumber = mutableStateOf("123456")
 
     init {
         lfo.lifecycle.addObserver(this)
+        val prefs = activity.getSharedPreferences("365id_NfcSandbox_SharedPrefs", Context.MODE_PRIVATE)
+        val doc = prefs.getString("mrzDocNumber", "XA0000002")
+        val dob = prefs.getString("mrzDateOfBirth", "820821")
+        val doe = prefs.getString("mrzDateOfExpiry", "270101")
+        val can = prefs.getString("mrzCANnumber", "123456")
+
+        mrzDocNumber.value = doc ?: "XA0000002"
+        mrzBirthDate.value = dob ?: "820821"
+        mrzExpiryDate.value = doe ?: "270101"
+        docCANNumber.value = can ?: "123456"
     }
 
     /**
@@ -126,12 +147,6 @@ internal class NfcViewModel(
             lfo.lifecycle.removeObserver(this@NfcViewModel)
         }
     }
-
-
-    override val mrzDocNumber = mutableStateOf("XA0000002")
-    override val mrzBirthDate = mutableStateOf("820821")
-    override val mrzExpiryDate= mutableStateOf("270101")
-    override val docCANNumber = mutableStateOf("123456")
 
     override val inputBoxVisible = mutableStateOf(false)
 }

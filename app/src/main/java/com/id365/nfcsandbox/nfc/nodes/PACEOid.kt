@@ -14,6 +14,8 @@ class PACEOid(
     override val tag: Int
         get() = 0x06
     override val bytes = byteArrayOf(tag.toByte(), len.toByte(), *contents)
+    override val children: List<ITag>
+        get() = emptyList()
 
     constructor(input: List<Byte>) : this(input.toByteArray())
     constructor(input: String) : this(

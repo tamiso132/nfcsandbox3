@@ -13,6 +13,7 @@ import android.nfc.tech.IsoDep
 import android.nfc.tech.NfcA
 import android.os.Build
 import android.util.Log
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -23,6 +24,8 @@ import com.id365.nfcsandbox.nfc.tags.NfcTagA
 import com.id365.nfcsandbox.nfc.tags.NfcTagB
 import com.id365.nfcsandbox.nfc.tags.NfcTagIsoDep
 import com.id365.nfcsandbox.nfc.tags.NfcTag
+import com.id365.nfcsandbox.viewmodel.ConsoleLine
+import com.id365.nfcsandbox.viewmodel.ConsoleViewModel
 import kotlinx.coroutines.*
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
@@ -45,6 +48,7 @@ internal class NfcProcessor(
 ): INfcProcessor, LifecycleEventObserver, KoinComponent {
 
     private val communicator : ICommunicator by inject()
+    private val console: ConsoleViewModel by inject()
     private var latestCommand: ProcessResponse = ProcessResponse()
 
     /**
@@ -223,7 +227,9 @@ internal class NfcProcessor(
         for((index, request: ChipRequest) in fromServer.requests.withIndex())
         {
 
-            delay(100L)
+            delay(10L)
+            console.addLine(ConsoleLine(request.formattedString, color = Color.LightGray, prefix = "> "))
+            console.addLine(request.apdu)
             val (expected, response) = runCommand(tag, request)
             reportStatus(fromServer.status, index, nRequests, response)
 

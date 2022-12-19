@@ -51,11 +51,19 @@ internal val Array<Byte>.formatString: String
     get() = toByteArray().formatString
 
 internal val BigInteger.formatString: String
-    get() = toByteArray().formatString
+    get() = toByteArray().dropIf(1){it == 0x0.toByte()}.formatString
 
 internal fun BigInteger.toUByteArray(): ByteArray {
     val ba = toByteArray()
     return if (ba[0] == 0.toByte()) {
         ba.drop(1).toByteArray()
     } else ba
+}
+
+fun ByteArray.dropIf(n: Int, predicate: (Byte) -> Boolean): ByteArray {
+    var ba = toList()
+    for (i in 0..n) {
+        if (predicate.invoke(get(i))) ba = drop(1)
+    }
+    return ba.toByteArray()
 }

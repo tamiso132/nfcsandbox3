@@ -10,4 +10,6 @@ class EncryptedNonce(
     override val tag: Int = 0x80
     override val len: Int = nonce.size
     override val bytes: ByteArray = byteArrayOf(tag.toByte(), len.toByte(), *nonce)
+    override val children: List<ITag>
+        get() = emptyList()
 }

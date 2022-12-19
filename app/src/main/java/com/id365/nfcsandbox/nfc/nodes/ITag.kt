@@ -7,4 +7,6 @@ interface ITag {
     val len: Int
 
     val bytes: ByteArray
+
+    val children: List<ITag>
 }

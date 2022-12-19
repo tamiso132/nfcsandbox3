@@ -5,17 +5,46 @@ import com.id365.nfcsandbox.CommonUtils.DebugTAG
 import com.id365.nfcsandbox.formatString
 import com.id365.nfcsandbox.nfc.*
 import com.id365.nfcsandbox.nfc.nodes.*
-import com.id365.nfcsandbox.viewmodel.ConsoleViewModel
+import com.id365.nfcsandbox.toHexArray
 import com.id365.nfcsandbox.viewmodel.INfcViewModel
-import org.koin.core.component.*
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.KoinScopeComponent
+import org.koin.core.component.createScope
+import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
-import org.koin.core.qualifier.named
 import org.koin.core.scope.Scope
 import java.math.BigInteger
 import kotlin.random.Random
 
-internal class CommScope: KoinScopeComponent {
+internal class CommScope : KoinScopeComponent {
     override val scope: Scope by lazy { createScope(this) }
+}
+
+
+fun scratchPadFun() {
+
+    val responses = listOf(
+        "7C12801095A3A016522EE98D01E76CB6B98B42C39000".toHexArray()
+    )
+
+    val parsedResponses = responses.map {
+        when (it[0]) {
+            0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
+            else -> UnknownTag(it)
+        }
+    }
+    val dynamicAuthenticationData =
+        parsedResponses.filterIsInstance<DynamicAuthenticationData>()
+
+    val nonceData: EncryptedNonce = dynamicAuthenticationData.getMatchingChildren()
+}
+
+inline fun <reified T> List<DynamicAuthenticationData>.getMatchingChildren(): T {
+    return first { dad ->
+        dad.children.first{
+            it is T
+        } is T
+    } as T
 }
 
 internal class FakeCommunicator : ICommunicator, KoinComponent {
@@ -24,7 +53,7 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
 
     override suspend fun processNfc(processRequest: ProcessRequest): ProcessResponse {
 
-        val (st, sc) = if(processRequest.state.contains(',')) {
+        val (st, sc) = if (processRequest.state.contains(',')) {
             val split = processRequest.state.split(',')
             Log.d(DebugTAG, "Continuing existing scope: ${split[1]}")
             split
@@ -36,7 +65,7 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
         val state = mapping[st] ?: "derp"
         val scope = getKoin().getOrCreateScope<CommScope>(sc)
 
-            try {
+        try {
 
             when (state) {
                 nfcState.initial -> {
@@ -181,12 +210,8 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                     }*/
                     val dynamicAuthenticationData =
                         parsedResponses.filterIsInstance<DynamicAuthenticationData>()
-                    val nonceData = dynamicAuthenticationData.first {
-                        it.contents is EncryptedNonce
-                    }.contents as EncryptedNonce
-                    val publicKeyData = dynamicAuthenticationData.first {
-                        it.contents is MappingData
-                    }.contents as MappingData
+                    val nonceData: EncryptedNonce = dynamicAuthenticationData.getMatchingChildren()
+                    val publicKeyData: MappingData = dynamicAuthenticationData.getMatchingChildren()
 
                     val password = Mrz(
                         doc = nfcViewModel.mrzDocNumber.value,
@@ -261,10 +286,8 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                     val paceInfo: PACEInfo =
                         scope.get<ChosenAuth>().paceInfo
 
-                    val icEPK =
-                        parsedResponses.filterIsInstance<DynamicAuthenticationData>().first {
-                            it.contents is EphemeralPublicKey
-                        }.contents as EphemeralPublicKey
+                    val icEPK : EphemeralPublicKey =
+                        parsedResponses.filterIsInstance<DynamicAuthenticationData>().getMatchingChildren()
 
                     val ephemeralSecretKeys =
                         scope.get<EphemeralSecretKeys>()
@@ -313,10 +336,8 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                             else -> UnknownTag(it)
                         }
                     }
-                    val authTokenIC =
-                        parsedResponses.filterIsInstance<DynamicAuthenticationData>().first {
-                            it.contents is AuthenticationToken
-                        }.contents as AuthenticationToken
+                    val authTokenIC : AuthenticationToken =
+                        parsedResponses.filterIsInstance<DynamicAuthenticationData>().getMatchingChildren()
                     val authToken = authTokenIC.data
 
                     val paceInfo: PACEInfo =

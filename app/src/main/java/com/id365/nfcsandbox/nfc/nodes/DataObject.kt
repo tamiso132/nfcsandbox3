@@ -9,7 +9,7 @@ class DataObject(
     override val name: String
         get() = "DataObject"
 
-    val children: MutableList<ITag> = mutableListOf()
+    override val children: MutableList<ITag> = mutableListOf()
 
     init {
         if (len > 0) {

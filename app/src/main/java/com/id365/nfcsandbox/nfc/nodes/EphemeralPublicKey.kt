@@ -1,6 +1,6 @@
 package com.id365.nfcsandbox.nfc.nodes
 
-import com.id365.nfcsandbox.formatString
+import com.id365.nfcsandbox.toUByteArray
 import java.math.BigInteger
 
 open class EphemeralPublicKey(
@@ -23,8 +23,10 @@ open class EphemeralPublicKey(
     override val tag: Int = 0x83
     override val len: Int = 1 + x.toByteArray().size + y.toByteArray().size
     override val bytes: ByteArray = byteArrayOf(tag.toByte(), len.toByte(), point, *x.toByteArray(), *y.toByteArray())
+    override val children: List<ITag>
+        get() = emptyList()
 
-    override fun toString(): String = "$name, point: $point x: ${x.formatString}, y: ${y.formatString}"
+    override fun toString(): String = "$name, point: $point x: ${x.toUByteArray()}, y: ${y.toUByteArray()}"
 
     override fun equals(other: Any?): Boolean {
         return if (other is MappingData) {
