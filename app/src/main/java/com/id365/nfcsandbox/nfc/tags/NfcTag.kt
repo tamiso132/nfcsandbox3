@@ -1,6 +1,8 @@
 package com.id365.nfcsandbox.nfc.tags
 
 import android.nfc.tech.TagTechnology
+import android.util.Log
+import com.id365.nfcsandbox.CommonUtils.DebugTAG
 import java.io.IOException
 
 
@@ -32,7 +34,11 @@ abstract class NfcTag(private val tag: TagTechnology) {
      */
     @Throws(IOException::class)
     fun close() {
-        tag.close()
+        try {
+            tag.close()
+        } catch(se: SecurityException) {
+            Log.e(DebugTAG, "Error closing tag: $se")
+        }
     }
 
     /**

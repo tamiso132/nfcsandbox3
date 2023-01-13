@@ -20,6 +20,7 @@ internal class NfcTagIsoDep(private val tag: IsoDep): NfcTag(tag) {
     }
 
     override fun transceive(data: ByteArray): ByteArray {
+        //tag.timeout = 2000
         Log.d(DebugTAG, "transceive timeout: ${tag.timeout}")
         return tag.transceive(data)
     }
@@ -27,10 +28,15 @@ internal class NfcTagIsoDep(private val tag: IsoDep): NfcTag(tag) {
     override fun getMaxTransceiveLength(): Int = tag.maxTransceiveLength
 
     override fun isExtendedLengthApduSupported(): ExtendedApduSupport
-        = when(tag.isExtendedLengthApduSupported) {
+        = try {
+        when (tag.isExtendedLengthApduSupported) {
             true -> ExtendedApduSupport.AVAILABLE
             false -> ExtendedApduSupport.UNAVAILABLE
         }
+    } catch(se: SecurityException) {
+        Log.e(DebugTAG, "Security exception: $se")
+        ExtendedApduSupport.UNKNOWN
+    }
 
     companion object{
         const val standard: String = "ISO 14443-4"

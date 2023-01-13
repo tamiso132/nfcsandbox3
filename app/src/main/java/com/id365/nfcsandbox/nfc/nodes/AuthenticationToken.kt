@@ -4,7 +4,7 @@ class AuthenticationToken(val data: ByteArray): ITag {
     constructor(input: List<Byte>) : this(input.toByteArray())
 
     override val tag: Int
-        get() = data[0].toUInt().toInt()
+        get() = 0x85
     override val len: Int
         get() = data.size
     override val name: String

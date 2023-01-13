@@ -25,7 +25,7 @@ import com.id365.nfcsandbox.nfc.tags.NfcTagB
 import com.id365.nfcsandbox.nfc.tags.NfcTagIsoDep
 import com.id365.nfcsandbox.nfc.tags.NfcTag
 import com.id365.nfcsandbox.viewmodel.ConsoleLine
-import com.id365.nfcsandbox.viewmodel.ConsoleViewModel
+import com.id365.nfcsandbox.viewmodel.IConsoleViewModel
 import kotlinx.coroutines.*
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
@@ -48,7 +48,7 @@ internal class NfcProcessor(
 ): INfcProcessor, LifecycleEventObserver, KoinComponent {
 
     private val communicator : ICommunicator by inject()
-    private val console: ConsoleViewModel by inject()
+    private val console: IConsoleViewModel by inject()
     private var latestCommand: ProcessResponse = ProcessResponse()
 
     /**
@@ -186,6 +186,7 @@ internal class NfcProcessor(
         }
         job.invokeOnCompletion {
             if (latestCommand.isCompleted) {
+                tag.close()
                 onComplete()
             }
         }
@@ -229,7 +230,6 @@ internal class NfcProcessor(
 
             delay(10L)
             console.addLine(ConsoleLine(request.formattedString, color = Color.LightGray, prefix = "> "))
-            console.addLine(request.apdu)
             val (expected, response) = runCommand(tag, request)
             reportStatus(fromServer.status, index, nRequests, response)
 
@@ -281,8 +281,8 @@ internal class NfcProcessor(
 
         val incorrectChecksum = sw[0] != ch[0] || sw[1] != ch[1]
         if (incorrectChecksum) {
-            val actual = byteArrayOf(sw1, sw2).formatString
-            val expect = sw.formatString
+            val expect = byteArrayOf(sw1, sw2).formatString
+            val actual = sw.formatString
             Log.e(DebugTAG, "Checksum verification failed. Got $actual, expected $expect")
             return false
         }

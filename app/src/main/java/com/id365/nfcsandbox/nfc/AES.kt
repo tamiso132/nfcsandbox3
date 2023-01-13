@@ -19,14 +19,14 @@ class AES(
 
     override fun decrypt(encrypted: ByteArray): ByteArray {
         val service = Cipher.getInstance("AES/CBC/NoPadding").also {
-            it.init(DECRYPT_MODE, _key, IvParameterSpec(ByteArray(key.size)))
+            it.init(DECRYPT_MODE, _key, IvParameterSpec(ByteArray(16)))
         }
         return service.doFinal(encrypted)
     }
 
     override fun encrypt(decrypted: ByteArray): ByteArray {
         val service = Cipher.getInstance("AES/CBC/NoPadding").also {
-            it.init(ENCRYPT_MODE, _key, IvParameterSpec(ByteArray(key.size)))
+            it.init(ENCRYPT_MODE, _key, IvParameterSpec(ByteArray(16)))
         }
         return service.doFinal(decrypted)
     }

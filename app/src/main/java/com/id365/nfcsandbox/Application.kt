@@ -33,7 +33,7 @@ internal val appModule = module {
     single<ICommunicator> {
         FakeCommunicator()
     }
-    single { ConsoleViewModel() }
+    single<IConsoleViewModel> { ConsoleViewModel() }
     factory<INfcProcessor> { params ->
         NfcProcessor(
             activity = params.get(),

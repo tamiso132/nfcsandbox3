@@ -12,4 +12,6 @@ interface IConsoleViewModel {
     fun addLine(line: ByteArray)
     fun addLine(line: Array<Byte>)
     fun addLine(line: List<Byte>)
+
+    fun clear()
 }

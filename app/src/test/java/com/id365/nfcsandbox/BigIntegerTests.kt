@@ -11,8 +11,8 @@ class BigIntegerTests {
         val a = BigInteger.valueOf(127)
         val b = BigInteger.valueOf(128)
 
-        val sa = a.formatString
-        val sb = b.formatString
+        // val sa = a.formatString
+        // val sb = b.formatString
 
         assertTrue(true)
     }

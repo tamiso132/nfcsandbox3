@@ -20,6 +20,7 @@ import com.id365.nfcsandbox.nfc.domainParameters.Point
 import com.id365.nfcsandbox.nfc.nodes.*
 import com.id365.nfcsandbox.nfc.tags.NfcTagIsoDep
 import com.id365.nfcsandbox.viewmodel.ConsoleViewModel
+import com.id365.nfcsandbox.viewmodel.IConsoleViewModel
 import com.id365.nfcsandbox.viewmodel.INfcViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,7 +33,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
-import org.koin.core.qualifier.named
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.mockito.Mockito.*
@@ -118,8 +118,8 @@ class NfcIntegrationTests {
             if (size <= 2)
                 return@argThat false
             val parsed = DynamicAuthenticationData(contents.drop(3))
-            if (parsed.contents is MappingData) {
-                val md = parsed.contents as MappingData
+            if (parsed.children.first() is MappingData) {
+                val md = parsed.children.first() as MappingData
                 val pkIFD = Point(ec, md.x, md.y)
                 val isOnCurve = pkIFD.isOnTheCurve()
                 assertTrue(pkIFD.isOnTheCurve())
@@ -134,7 +134,7 @@ class NfcIntegrationTests {
                 generator = gen
                 epkIC = icEPK
             }
-            return@argThat parsed.contents is MappingData
+            return@argThat parsed.children.first() is MappingData
         })).thenAnswer {
             DynamicAuthenticationData(
                 "82".toHexArray() + MappingData(
@@ -155,8 +155,8 @@ class NfcIntegrationTests {
             if (size <= 2)
                 return@argThat false
             val parsed = DynamicAuthenticationData(contents.drop(3))
-            if (parsed.contents is EphemeralPublicKey) {
-                val epk = parsed.contents as EphemeralPublicKey
+            if (parsed.children.first() is EphemeralPublicKey) {
+                val epk = parsed.children.first() as EphemeralPublicKey
                 val ifdEPK = Point(ec, epk.x, epk.y)
                 val icESK = eskIC
                 epkIFD = ifdEPK
@@ -166,7 +166,7 @@ class NfcIntegrationTests {
                 ksMAC = kdfAES256mac(eSharedSecret.x.toByteArray())
                 ksENC = kdfAES256(eSharedSecret.x.toByteArray())
             }
-            return@argThat parsed.contents is EphemeralPublicKey
+            return@argThat parsed.children.first() is EphemeralPublicKey
         })).thenAnswer {
             DynamicAuthenticationData(
                 "84".toHexArray() + EphemeralPublicKey(
@@ -187,8 +187,8 @@ class NfcIntegrationTests {
             if (size <= 2)
                 return@argThat false
             val parsed = DynamicAuthenticationData(contents.drop(3))
-            if (parsed.contents is AuthenticationToken) {
-                val authToken = (parsed.contents as AuthenticationToken).data.formatString
+            if (parsed.children.first() is AuthenticationToken) {
+                val authToken = (parsed.children.first() as AuthenticationToken).data.formatString
                 val icEPK = epkIC
                 val inputDataForTifd = MutualAuthenticationInputData(
                     oid = PACEOid("id-PACE-ECDH-GM-AES-CBC-CMAC-256"),
@@ -215,7 +215,7 @@ class NfcIntegrationTests {
                 tIC = tokenIC
                 success = true
             }
-            return@argThat parsed.contents is AuthenticationToken
+            return@argThat parsed.children.first() is AuthenticationToken
         })).thenAnswer {
             DynamicAuthenticationData(
                 "86".toHexArray() + AuthenticationToken(
@@ -248,6 +248,57 @@ class NfcIntegrationTests {
         assertTrue(success)
     }
 
+    @Test
+    fun testEntireNfcWorkflowWorkedExample(): Unit = runTest {
+        val mrz = mock(INfcViewModel::class.java).also {
+            `when`(it.mrzDocNumber).thenReturn(mutableStateOf("T22000129"))
+            `when`(it.mrzBirthDate).thenReturn(mutableStateOf("640812"))
+            `when`(it.mrzExpiryDate).thenReturn(mutableStateOf("101031"))
+    }
+        val mtag = mock(IsoDep::class.java)
+        `when`(mtag.isConnected).thenReturn(true)
+        // default "catch-all" response to unknown requests
+        `when`(mtag.transceive(any())).thenReturn("6982".toHexArray())
+
+        // INITIAL
+        // mock response when accessing "EF.CardAccess" (INITIAL)
+        `when`(mtag.transceive("00b1011c00".toHexArray())).thenReturn("531631143012060A04007F0007020204020202010202010D9000".toHexArray())
+
+        // SECOND
+        // mock responses for initialize, get encrypted nonce and public key
+        `when`(mtag.transceive("0022C1A40F800A04007F00070202040202830101".toHexArray())).thenReturn("9000".toHexArray())
+        `when`(mtag.transceive("10860000027C0000".toHexArray())).thenReturn("7C12801095A3A016522EE98D01E76CB6B98B42C39000".toHexArray())
+        `when`(mtag.transceive("10860000457C438141047ACF3EFC982EC45565A4B155129EFBC74650DCBFA6362D896FC70262E0C2CC5E544552DCB6725218799115B55C9BAA6D9F6BC3A9618E70C25AF71777A9C4922D00".toHexArray()))
+            .thenReturn("7C43824104824FBA91C9CBE26BEF53A0EBE7342A3BF178CEA9F45DE0B70AA601651FBA3F5730D8C879AAA9C9F73991E61B58F4D52EB87A0A0C709A49DC63719363CCD13C549000".toHexArray())
+
+        // THIRD
+        // mock response for ephemeral public key
+        `when`(mtag.transceive("10860000457C438341042DB7A64C0355044EC9DF190514C625CBA2CEA48754887122F3A5EF0D5EDD301C3556F3B3B186DF10B857B58F6A7EB80F20BA5DC7BE1D43D9BF850149FBB3646200".toHexArray()))
+            .thenReturn("7C438441049E880F842905B8B3181F7AF7CAA9F0EFB743847F44A306D2D28C1D9EC65DF6DB7764B22277A2EDDC3C265A9F018F9CB852E111B768B326904B59A0193776F0949000".toHexArray())
+
+        // FOURTH
+        // mock response to authentication token
+        `when`(mtag.transceive("008600000C7C0A8508C2B0BD78D94BA86600".toHexArray())).thenReturn("7C0A86083ABB9674BCE93C089000".toHexArray())
+
+        val koinApp = setup_mocked_koinApp(
+            mtag,
+            seed = "7F4EF07B9EA82FD78AD689B38D0BC78CF21F249D953BC46F4C6E19259C010F99".toHexArray(),
+            ephemeralSeed = "A73FB703AC1436A18E0CFA5ABB3F7BEC7A070E7A6788486BEE230C4A22762595".toHexArray(),
+            nfc = mrz
+        )
+        startKoin(koinApp)
+
+        val nfcProcessor = setup_nfc_processor()
+
+        val pTag = mock(Tag::class.java)
+        `when`(pTag.techList).thenReturn(arrayOf("android.nfc.tech.IsoDep"))
+
+        nfcProcessor.processTag(pTag)
+        advanceUntilIdle()
+
+        verify(mtag, times(6)).transceive(any() ?: ByteArray(1))
+    }
+
 
     /**
      * Simplify the creation of NfcProcessor for tests
@@ -271,13 +322,15 @@ class NfcIntegrationTests {
 
 
     private fun setup_mocked_koinApp(
-        mockedTag: IsoDep = mock(IsoDep::class.java)
+        mockedTag: IsoDep = mock(IsoDep::class.java),
+        seed: ByteArray = Random.nextBytes(32),
+        ephemeralSeed: ByteArray = Random.nextBytes(32),
+        nfc: INfcViewModel = mock(INfcViewModel::class.java).also {
+            `when`(it.mrzDocNumber).thenReturn(mutableStateOf("XA0000002"))
+            `when`(it.mrzDocNumber).thenReturn(mutableStateOf("820821"))
+            `when`(it.mrzDocNumber).thenReturn(mutableStateOf("270101"))
+        }
     ): KoinApplication = runBlocking {
-
-        val nfc = mock(INfcViewModel::class.java)
-        `when`(nfc.mrzDocNumber).thenReturn(mutableStateOf("XA0000002"))
-        `when`(nfc.mrzBirthDate).thenReturn(mutableStateOf("820821"))
-        `when`(nfc.mrzExpiryDate).thenReturn(mutableStateOf("270101"))
 
         koinApplication {
             modules(
@@ -292,13 +345,13 @@ class NfcIntegrationTests {
                         )
                     }
                     single<INfcViewModel> { nfc }
-                    single { ConsoleViewModel() }
+                    single<IConsoleViewModel> { ConsoleViewModel() }
 
                     factory { CommScope() }
                     scope<CommScope> {
                         scoped { params -> ChosenAuth(params.get()) }
-                        scoped { params -> SecretKeys(ec = params.get()) }
-                        scoped { params -> EphemeralSecretKeys(ec = params.get(), generator = params.get()) }
+                        scoped { params -> SecretKeys(ec = params.get(), seed = seed) }
+                        scoped { params -> EphemeralSecretKeys(ec = params.get(), generator = params.get(), seed = ephemeralSeed) }
                         scoped { params -> AuthenticationKeys(
                             info = params.get(),
                             sharedSecret = params.get(),

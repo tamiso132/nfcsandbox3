@@ -14,7 +14,7 @@ class MrzTest {
 
     @Test
     fun testCheckedNumber2() {
-        val input = "EA0010042200704036839"
+        val input = "EA0010042"
         val result = Mrz.getCheckedNumber(input)
         val expected = 5
         assertEquals(expected, result)

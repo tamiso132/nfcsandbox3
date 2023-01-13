@@ -1,29 +1,11 @@
 package com.id365.nfcsandbox.nfc
 
+import com.id365.nfcsandbox.nfc.nodes.DynamicAuthenticationData
 import com.id365.nfcsandbox.toHexArray
 import java.security.MessageDigest
 import kotlin.experimental.xor
 
 object Utils {
-    fun getEncryptionKey(
-        seed: ByteArray,
-        c: ByteArray = "00000001".toHexArray()
-    ): ByteArray {
-        val concatenated = seed + c
-        val hash = generateSha1(concatenated)
-        val kA = hash.take(8).toByteArray().oddParity()
-        val kB = hash.drop(8).take(8).toByteArray().oddParity()
-
-        return kA + kB
-    }
-
-    fun getMACcomputationKey(
-        seed: ByteArray,
-        c: ByteArray = "00000002".toHexArray()
-    ) : ByteArray {
-        return getEncryptionKey(seed, c)
-    }
-
 
     fun generateSha1(input: ByteArray): ByteArray {
         val digest = MessageDigest.getInstance("SHA-1")
@@ -40,11 +22,9 @@ object Utils {
         c: ByteArray = "00000003".toHexArray()
     ): ByteArray {
         val concatenated = seed + c
-        val hash = generateSha1(concatenated)
-        val kA = hash.take(8).toByteArray()
-        val kB = hash.drop(8).take(8).toByteArray()
+        val hash = generateSha256(concatenated)
 
-        return kA + kB
+        return hash
     }
 
     fun kdfAES128(
@@ -68,7 +48,7 @@ object Utils {
         c: ByteArray = "00000001".toHexArray()
     ): ByteArray {
         val concatenated = seed + c
-        val hash = generateSha1(concatenated)
+        val hash = generateSha256(concatenated)
         return hash.take(24).toByteArray()
     }
 
@@ -77,8 +57,7 @@ object Utils {
         c: ByteArray = "00000001".toHexArray()
     ): ByteArray {
         val concatenated = seed + c
-        val hash = generateSha256(concatenated)
-        return hash.take(16).toByteArray()
+        return generateSha256(concatenated)
     }
 
     fun kdfAES256mac(
@@ -86,8 +65,7 @@ object Utils {
         c: ByteArray = "00000002".toHexArray()
     ): ByteArray {
         val concatenated = seed + c
-        val hash = generateSha256(concatenated)
-        return hash.take(16).toByteArray()
+        return generateSha256(concatenated)
     }
 
     fun ByteArray.oddParity(): ByteArray = map {
@@ -105,4 +83,15 @@ object Utils {
         return if (n - size > 0) ByteArray(n - size) { 0 } + this
         else this
     }
+
+    inline fun <reified T> List<DynamicAuthenticationData>.getMatchingChildren(): T {
+        return first { dad ->
+            dad.children.firstOrNull {
+                it is T
+            } is T
+        }.children.first {
+            it is T
+        } as T
+    }
+
 }

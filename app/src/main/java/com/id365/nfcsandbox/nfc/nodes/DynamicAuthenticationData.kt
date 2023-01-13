@@ -16,7 +16,7 @@ class DynamicAuthenticationData(
     override val tag: Int
         get() = 0x7C
     override val len: Int
-        get() = children.sumOf { it.len }
+        get() = children.sumOf { it.len } + children.size * 2
     override val children: List<ITag>
 
     init {
@@ -32,6 +32,7 @@ class DynamicAuthenticationData(
             0x84 -> EphemeralPublicKey(data)
             0x85,
             0x86 -> AuthenticationToken(data)
+            0x90 -> OkResponse()
             else -> UnknownTag(data)
         }
         children = listOf(contents)

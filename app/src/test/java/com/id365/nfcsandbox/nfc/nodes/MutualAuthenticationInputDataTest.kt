@@ -52,11 +52,11 @@ class MutualAuthenticationInputDataTest {
             generator = ec.curve.createPoint(
                 BigInteger(1, "8CED63C91426D4F0EB1435E7CB1D74A46723A0AF21C89634F65A9AE87A9265E2".toHexArray()),
                 BigInteger(1, "8C879506743F8611AC33645C5B985C80B5F09A0B83407C1B6A4D857AE76FE522".toHexArray())
-            ),
+            ).normalize(),
             seed = "A73FB703AC1436A18E0CFA5ABB3F7BEC7A070E7A6788486BEE230C4A22762595".toHexArray()
         )
-        val point = ephemeralSecretKeys.generator.multiply(BigInteger(1, "107CF58696EF6155053340FD633392BA81909DF7B9706F226F32086C7AFF974A".toHexArray())).normalize()
-        val ss = ephemeralSecretKeys.sharedSecret(point)
+        val point = ephemeralSecretKeys.generator.multiply(BigInteger(1, "107CF58696EF6155053340FD633392BA81909DF7B9706F226F32086C7AFF974A".toHexArray()))
+        val ss = ephemeralSecretKeys.sharedSecret(point).normalize()
 
         val authenticationKeys = AuthenticationKeys(
             PACEInfo(

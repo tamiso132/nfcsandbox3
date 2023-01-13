@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.id365.nfcsandbox.getActivity
-import com.id365.nfcsandbox.viewmodel.ConsoleViewModel
+import com.id365.nfcsandbox.viewmodel.IConsoleViewModel
 import com.id365.nfcsandbox.viewmodel.INfcViewModel
 import org.koin.core.context.GlobalContext.get
 import org.koin.core.parameter.parametersOf
@@ -39,7 +39,7 @@ internal fun NfcView(
 ) {
     val context = LocalContext.current
     if (model.nfcSupported) {
-        val console: ConsoleViewModel by get().inject()
+        val console: IConsoleViewModel by get().inject()
         val lines by console.linesOfText
         if (lines.isEmpty()) {
             Box(

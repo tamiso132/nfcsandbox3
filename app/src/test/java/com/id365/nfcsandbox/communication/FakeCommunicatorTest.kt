@@ -10,6 +10,7 @@ import com.id365.nfcsandbox.nfc.nodes.PACEInfo
 import com.id365.nfcsandbox.nfc.nodes.PACEOid
 import com.id365.nfcsandbox.toHexArray
 import com.id365.nfcsandbox.viewmodel.ConsoleViewModel
+import com.id365.nfcsandbox.viewmodel.IConsoleViewModel
 import com.id365.nfcsandbox.viewmodel.INfcViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -27,6 +28,7 @@ import org.koin.core.qualifier.named
 import org.koin.core.scope.Scope
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import org.koin.java.KoinJavaComponent.getKoin
 import org.mockito.Mockito.`when`
 import org.mockito.Mockito.mock
 import org.robolectric.RobolectricTestRunner
@@ -104,8 +106,9 @@ internal class FakeCommunicatorTest {
     fun processNfcThird(): Unit = runTest {
         startKoin(setup_mocked_koinApp())
         val fake = FakeCommunicator()
+        val scope = getKoin().getOrCreateScope<CommScope>("processNfcThird")
         val request = ProcessRequest(
-            state = "third", responses = listOf(
+            state = "third,processNfcThird", responses = listOf(
                 "9000".toHexArray().toTypedArray(), // OK response to initiate PACE
                 "7C12801095A3A016522EE98D01E76CB6B98B42C39000".toHexArray()
                     .toTypedArray(), // The encrypted Nonce
@@ -114,19 +117,13 @@ internal class FakeCommunicatorTest {
                     .toTypedArray()
             )
         )
-        get().get<PACEAuthenticationState>().auth = PACEInfo(
-            PACEOid("id-PACE-ECDH-GM-AES-CBC-CMAC-128"),
-            version = Integer(2),
-            parameterId = Integer(13)
-        )
         val ec = ECNamedCurveTable.getParameterSpec("brainpoolp256r1")
-        val scope: Scope = get().get<PACEAuthenticationState>().scope
-        scope.get<ChosenAuth>(qualifier = named("NfcTransaction"), parameters = {
+        scope.get<ChosenAuth>(parameters = {
             parametersOf(
                 PACEInfo("060A04007F0007020204020202010202010D".toHexArray())
             )
         })
-        val keys: SecretKeys = scope.get(qualifier = named("NfcTransaction"), parameters = { parametersOf(ec) })
+        val keys: SecretKeys = scope.get(parameters = { parametersOf(ec) })
         val response = fake.processNfc(request)
         assertFalse(response.isCompleted)
         val sResponse = response.requests[0].formattedString
@@ -144,27 +141,26 @@ internal class FakeCommunicatorTest {
     fun processNfcFourth(): Unit = runTest {
         startKoin(setup_mocked_koinApp())
         val fake = FakeCommunicator()
+        val scope = getKoin().getOrCreateScope<CommScope>("processNfcFourth")
         val request = ProcessRequest(
-            state = "fourth", responses = listOf(
+            state = "fourth,processNfcFourth", responses = listOf(
                 "7C438441049E880F842905B8B3181F7AF7CAA9F0EFB743847F44A306D2D28C1D9EC65DF6DB7764B22277A2EDDC3C265A9F018F9CB852E111B768B326904B59A0193776F0949000".toHexArray()
                     .toTypedArray()
             )
         )
-        get().get<PACEAuthenticationState>().auth = PACEInfo(
-            PACEOid("id-PACE-ECDH-GM-AES-CBC-CMAC-128"),
-            version = Integer(2),
-            parameterId = Integer(13)
-        )
 
         // setup state vars that are supposed to exist by this point
         val ec = ECNamedCurveTable.getParameterSpec("brainpoolp256r1")
-        val scope: Scope = get().get<PACEAuthenticationState>().scope
-        scope.get<ChosenAuth>(qualifier = named("NfcTransaction"), parameters = {
+        scope.get<ChosenAuth>(parameters = {
             parametersOf(
-                PACEInfo("060A04007F0007020204020202010202010D".toHexArray())
+                PACEInfo(
+                    PACEOid("id-PACE-ECDH-GM-AES-CBC-CMAC-128"),
+                    version = Integer(2),
+                    parameterId = Integer(13)
+                )
             )
         })
-        val keys: SecretKeys = scope.get(qualifier = named("NfcTransaction"), parameters = { parametersOf(ec) })
+        val keys: SecretKeys = scope.get(parameters = { parametersOf(ec) })
         val curve = BrainpoolP256r1()
         val generator = Point(
             curve,
@@ -177,8 +173,6 @@ internal class FakeCommunicatorTest {
                 "8C879506743F8611AC33645C5B985C80B5F09A0B83407C1B6A4D857AE76FE522".toHexArray()
             )
         )
-        get().get<PACEAuthenticationState>().auth =
-            PACEInfo("060A04007F0007020204020202010202010D".toHexArray())
 
         val point = ec.curve.createPoint(
             BigInteger(
@@ -190,7 +184,7 @@ internal class FakeCommunicatorTest {
                 "8C879506743F8611AC33645C5B985C80B5F09A0B83407C1B6A4D857AE76FE522".toHexArray()
             )
         )
-        val ephemeralKeys: EphemeralSecretKeys = scope.get(qualifier = named("NfcTransaction"), parameters = { parametersOf(ec, point) })
+        val ephemeralKeys: EphemeralSecretKeys = scope.get(parameters = { parametersOf(ec, point) })
         //val ephemeralKeys: EphemeralSecretKeys =
         //    get().get(parameters = { parametersOf(curve.stdName, generator) })
 
@@ -219,15 +213,15 @@ internal class FakeCommunicatorTest {
                 module {
                     factory<INfcProcessor> { mock(INfcProcessor::class.java) }
                     single<INfcViewModel> { nfc }
-                    single { ConsoleViewModel() }
+                    single<IConsoleViewModel> { ConsoleViewModel() }
 
 
-                    single { PACEAuthenticationState() }
-                    scope<PACEAuthenticationState> {
-                        scoped(qualifier = named("NfcTransaction")) { params -> ChosenAuth(params.get()) }
-                        scoped(qualifier = named("NfcTransaction")) { params -> SecretKeys(ec = params.get(), seed = seed.toHexArray()) }
-                        scoped(qualifier = named("NfcTransaction")) { params -> EphemeralSecretKeys(ec = params.get(), generator = params.get(), seed = "A73FB703AC1436A18E0CFA5ABB3F7BEC7A070E7A6788486BEE230C4A22762595".toHexArray()) }
-                        scoped(qualifier = named("NfcTransaction")) { params -> AuthenticationKeys(
+                    single { CommScope() }
+                    scope<CommScope> {
+                        scoped { params -> ChosenAuth(params.get()) }
+                        scoped { params -> SecretKeys(ec = params.get(), seed = seed.toHexArray()) }
+                        scoped { params -> EphemeralSecretKeys(ec = params.get(), generator = params.get(), seed = "A73FB703AC1436A18E0CFA5ABB3F7BEC7A070E7A6788486BEE230C4A22762595".toHexArray()) }
+                        scoped { params -> AuthenticationKeys(
                             info = params.get(),
                             sharedSecret = params.get(),
                         ) }

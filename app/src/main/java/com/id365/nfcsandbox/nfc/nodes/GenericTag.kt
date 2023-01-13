@@ -1,6 +1,7 @@
 package com.id365.nfcsandbox.nfc.nodes
 
 import android.util.Log
+import kotlin.math.absoluteValue
 
 class GenericTag(
     override val bytes: ByteArray
@@ -25,7 +26,7 @@ class GenericTag(
             0x00,
             0x10 -> {
                 val data = bytes.drop(5)
-                val innerTag = data.first().toUInt().toInt()
+                val innerTag = data.first().toInt().absoluteValue
                 when(innerTag) {
                     0x7C -> children.add(DynamicAuthenticationData(data.drop(2)))
                     0x80 -> children.add(PACEOid(data.drop(2)))

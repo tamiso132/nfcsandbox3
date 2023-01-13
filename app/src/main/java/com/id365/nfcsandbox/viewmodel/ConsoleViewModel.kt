@@ -33,6 +33,11 @@ class ConsoleViewModel: IConsoleViewModel {
 
     override fun addLine(line: Array<Byte>) = addLine(line.toByteArray())
     override fun addLine(line: List<Byte>) = addLine(line.toByteArray())
+
+    override fun clear() {
+        linesOfText.value = emptyList()
+        linesOfDataObjects.value = emptyList()
+    }
 }
 
 data class ConsoleLine(

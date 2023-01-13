@@ -41,6 +41,7 @@ interface INfcViewModel {
     val mrzBirthDate: MutableState<String>
     val mrzExpiryDate:MutableState<String>
     val docCANNumber: MutableState<String>
+    val unlockMethod: MutableState<Boolean>
 
     val mrz: Mrz
 

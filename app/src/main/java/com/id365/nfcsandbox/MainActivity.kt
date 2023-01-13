@@ -17,10 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.id365.nfcsandbox.ui.theme.NfcSandboxTheme
 import com.id365.nfcsandbox.utils.WithPermission
 import com.id365.nfcsandbox.viewmodel.INfcViewModel
+import com.id365.nfcsandbox.views.*
 import com.id365.nfcsandbox.views.AlertBoxView
-import com.id365.nfcsandbox.views.ConsoleView
-import com.id365.nfcsandbox.views.MrzInputView
-import com.id365.nfcsandbox.views.NfcView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -37,7 +35,8 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colors.background
                 ) {
                     WithPermission {
-                        NfcView()
+                        //NfcView()
+                        TabView()
                         ConsoleView()
                         AlertBoxView(modifier = Modifier.height(250.dp).fillMaxWidth())
                         MrzInputView()

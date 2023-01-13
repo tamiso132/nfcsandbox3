@@ -3,7 +3,10 @@ package com.id365.nfcsandbox.nfc.nodes
 import com.id365.nfcsandbox.toHexArray
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class GenericTagTest() {
     @Test
     fun testCreateGenericTag() {

@@ -37,7 +37,7 @@ internal class NfcViewModel(
 ) : INfcViewModel, LifecycleEventObserver, KoinComponent {
 
     private val alert : IAlertBoxViewModel by inject()
-    private val consoleViewModel: ConsoleViewModel by inject()
+    private val consoleViewModel: IConsoleViewModel by inject()
 
     val updateMessage : ((status: String, index: Int, length: Int, response: Array<Byte>) -> Unit) = {
             status, index, length, response ->
@@ -61,7 +61,7 @@ internal class NfcViewModel(
         nfcEnabled.value = adapter != null && adapter.isEnabled
         if (response.isNotEmpty()) {
             consoleViewModel.addLine(response.formatString)
-            consoleViewModel.addLine(response)
+            //consoleViewModel.addLine(response)
         }
     }
 
@@ -83,12 +83,14 @@ internal class NfcViewModel(
         prefs.edit().putString("mrzDateOfBirth", mrzBirthDate.value).apply()
         prefs.edit().putString("mrzDateOfExpiry", mrzExpiryDate.value).apply()
         prefs.edit().putString("mrzCANnumber", docCANNumber.value).apply()
+        prefs.edit().putBoolean("unlockMethodPref", unlockMethod.value).apply()
     }
 
     override val mrzDocNumber = mutableStateOf("XA0000002")
     override val mrzBirthDate = mutableStateOf("820821")
     override val mrzExpiryDate= mutableStateOf("270101")
     override val docCANNumber = mutableStateOf("123456")
+    override val unlockMethod = mutableStateOf(false)
 
     init {
         lfo.lifecycle.addObserver(this)
@@ -97,11 +99,13 @@ internal class NfcViewModel(
         val dob = prefs.getString("mrzDateOfBirth", "820821")
         val doe = prefs.getString("mrzDateOfExpiry", "270101")
         val can = prefs.getString("mrzCANnumber", "123456")
+        val unlockPref = prefs.getBoolean("unlockMethodPref", false)
 
         mrzDocNumber.value = doc ?: "XA0000002"
         mrzBirthDate.value = dob ?: "820821"
         mrzExpiryDate.value = doe ?: "270101"
         docCANNumber.value = can ?: "123456"
+        unlockMethod.value = unlockPref
     }
 
     /**

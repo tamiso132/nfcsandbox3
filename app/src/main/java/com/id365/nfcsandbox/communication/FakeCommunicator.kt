@@ -4,48 +4,15 @@ import android.util.Log
 import com.id365.nfcsandbox.CommonUtils.DebugTAG
 import com.id365.nfcsandbox.formatString
 import com.id365.nfcsandbox.nfc.*
+import com.id365.nfcsandbox.nfc.Utils.getMatchingChildren
 import com.id365.nfcsandbox.nfc.nodes.*
 import com.id365.nfcsandbox.toHexArray
 import com.id365.nfcsandbox.viewmodel.INfcViewModel
 import org.koin.core.component.KoinComponent
-import org.koin.core.component.KoinScopeComponent
-import org.koin.core.component.createScope
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
-import org.koin.core.scope.Scope
 import java.math.BigInteger
 import kotlin.random.Random
-
-internal class CommScope : KoinScopeComponent {
-    override val scope: Scope by lazy { createScope(this) }
-}
-
-
-fun scratchPadFun() {
-
-    val responses = listOf(
-        "7C12801095A3A016522EE98D01E76CB6B98B42C39000".toHexArray()
-    )
-
-    val parsedResponses = responses.map {
-        when (it[0]) {
-            0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
-            else -> UnknownTag(it)
-        }
-    }
-    val dynamicAuthenticationData =
-        parsedResponses.filterIsInstance<DynamicAuthenticationData>()
-
-    val nonceData: EncryptedNonce = dynamicAuthenticationData.getMatchingChildren()
-}
-
-inline fun <reified T> List<DynamicAuthenticationData>.getMatchingChildren(): T {
-    return first { dad ->
-        dad.children.first{
-            it is T
-        } is T
-    } as T
-}
 
 internal class FakeCommunicator : ICommunicator, KoinComponent {
 
@@ -60,7 +27,7 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
         } else {
             val scopeName = Random.nextBytes(8).formatString
             Log.d(DebugTAG, "Creating new scope: $scopeName")
-            listOf("", scopeName)
+            listOf(processRequest.state, scopeName)
         }
         val state = mapping[st] ?: "derp"
         val scope = getKoin().getOrCreateScope<CommScope>(sc)
@@ -109,6 +76,7 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                         when (it[0]) {
                             0x53.toByte() -> DataObject(it)
                             0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
+                            0x90.toByte() -> OkResponse()
                             else -> UnknownTag(it)
                         }
                     }
@@ -133,8 +101,14 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                     })
                     Log.d(DebugTAG, "Generate keypair")
                     scope.get<SecretKeys>(
+                        parameters = { parametersOf(selectedPACEInfo.domainParameters) }
+                    )
 
-                        parameters = { parametersOf(selectedPACEInfo.domainParameters) })
+                    if (nfcViewModel.unlockMethod.value) {
+                        Log.d(DebugTAG, "Using CAN to unlock")
+                    } else {
+                        Log.d(DebugTAG, "Using MRZ to unlock")
+                    }
                     val request = ChipRequest(
                         apdu = ChipRequest.Apdu(
                             cla = 0,
@@ -144,7 +118,7 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                             lc = 0xF,
                             data = byteArrayOf(
                                 0x80.toByte(), oid.len.toByte(), *oid.data,
-                                0x83.toByte(), 1, 1,
+                                0x83.toByte(), 1, if (nfcViewModel.unlockMethod.value) 2 else 1
                             )
                         ),
                         sw1 = 0x90.toByte(),
@@ -202,27 +176,22 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                     val parsedResponses = processRequest.responses.map {
                         when (it[0]) {
                             0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
+                            0x90.toByte() -> OkResponse()
                             else -> UnknownTag(it)
                         }
                     }
-                    /*for (response in parsedResponses) {
-                        Log.d(DebugTAG, "$response")
-                    }*/
                     val dynamicAuthenticationData =
                         parsedResponses.filterIsInstance<DynamicAuthenticationData>()
                     val nonceData: EncryptedNonce = dynamicAuthenticationData.getMatchingChildren()
                     val publicKeyData: MappingData = dynamicAuthenticationData.getMatchingChildren()
 
-                    val password = Mrz(
+                    val password = if ( !nfcViewModel.unlockMethod.value ) Utils.generateSha1(Mrz(
                         doc = nfcViewModel.mrzDocNumber.value,
                         dob = nfcViewModel.mrzBirthDate.value,
                         doe = nfcViewModel.mrzExpiryDate.value,
-                    )
-                    //val sPassword = "EA001004207040322701105"
-                    val canPassword = "538563"
-                    //val kPI = canPassword.toByteArray()
-                    val sha1 = Utils.generateSha1(password.toByteArray())
-                    val kPI = Utils.kdfPI(sha1)
+                    ).toByteArray()) else nfcViewModel.docCANNumber.value.toByteArray()
+                    val kPI = Utils.kdfPI(password)
+                    Log.d(DebugTAG, "kdfPI: ${kPI.formatString}")
                     val nonce = AES(kPI).decrypt(nonceData.nonce)
                     val inonce = BigInteger(1, nonce)
                     val secretKeys: SecretKeys = scope.get()
@@ -250,20 +219,21 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                     val ephemeralAuthenticationData = DynamicAuthenticationData(
                         EphemeralPublicKey(4, p.xCoord.toBigInteger(), p.yCoord.toBigInteger())
                     )
+                    val request =  ChipRequest(
+                        apdu = ChipRequest.Apdu(
+                            cla = 0x10,
+                            ins = 0x86.toByte(),
+                            p1 = 0x0,
+                            p2 = 0x0,
+                            lc = ephemeralAuthenticationData.bytes.size.toByte(),
+                            data = ephemeralAuthenticationData.bytes,
+                            le = 0x0,
+                        ), 0x90.toByte(), 0x00
+                    )
                     return ProcessResponse(
                         state = "${nfcState.fourth},${scope.id}",
                         requests = listOf(
-                            ChipRequest(
-                                apdu = ChipRequest.Apdu(
-                                    cla = 0x10,
-                                    ins = 0x86.toByte(),
-                                    p1 = 0x0,
-                                    p2 = 0x0,
-                                    lc = ephemeralAuthenticationData.bytes.size.toByte(),
-                                    data = ephemeralAuthenticationData.bytes,
-                                    le = 0x0,
-                                ), 0x90.toByte(), 0x00
-                            )
+                            request
                         ),
                         status = "Exchange ephemeral public keys"
                     )
@@ -280,6 +250,7 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                     val parsedResponses = processRequest.responses.map {
                         when (it[0]) {
                             0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
+                            0x90.toByte() -> OkResponse()
                             else -> UnknownTag(it)
                         }
                     }
@@ -333,6 +304,7 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                     val parsedResponses = processRequest.responses.map {
                         when (it[0]) {
                             0x7C.toByte() -> DynamicAuthenticationData(it.drop(2))
+                            0x90.toByte() -> OkResponse()
                             else -> UnknownTag(it)
                         }
                     }
@@ -356,6 +328,7 @@ internal class FakeCommunicator : ICommunicator, KoinComponent {
                     val verifyToken = encryptor.encrypt(tIC)
 
                     assert(verifyToken.contentEquals(authToken))
+                    Log.i(DebugTAG, "YAY it works!")
 
                     scope.close()
                     return ProcessResponse(isCompleted = true)
