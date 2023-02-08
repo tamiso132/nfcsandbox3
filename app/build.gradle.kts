@@ -1,8 +1,15 @@
+import com.google.protobuf.gradle.*
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     kotlin("plugin.serialization")  version "1.6.0"
+    id("com.google.protobuf")
 }
+
+val grpcVersion: String by project
+val grpcKotlinVersion: String by project
+val protobufVersion: String by project
 
 android {
     namespace = "com.example.nfcsandbox"
@@ -41,7 +48,7 @@ android {
         compose = true
     }
     composeOptions {
-        kotlinCompilerExtensionVersion = "1.1.1"
+        kotlinCompilerExtensionVersion = "1.4.0"
     }
     packagingOptions {
         resources {
@@ -51,11 +58,12 @@ android {
 }
 
 dependencies {
+    val composeVersion = "1.3.0"
 
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.3.1")
     implementation("androidx.activity:activity-compose:1.3.1")
-    implementation("androidx.compose.ui:ui:${rootProject.extra["compose_ui_version"]}")
-    implementation("androidx.compose.ui:ui-tooling-preview:${rootProject.extra["compose_ui_version"]}")
+    implementation("androidx.compose.ui:ui:$composeVersion")
+    implementation("androidx.compose.ui:ui-tooling-preview:$composeVersion")
     implementation("androidx.core:core-ktx:+")
 
     testImplementation("junit:junit:4.13.2")
@@ -68,20 +76,19 @@ dependencies {
     androidTestImplementation("org.mockito.kotlin:mockito-kotlin:4.0.0")
     androidTestImplementation("androidx.test.ext:junit:1.1.3")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.4.0")
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4:${rootProject.extra["compose_ui_version"]}")
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:$composeVersion")
 
-    debugImplementation("androidx.compose.ui:ui-tooling:${rootProject.extra["compose_ui_version"]}")
-    debugImplementation("androidx.compose.ui:ui-test-manifest:${rootProject.extra["compose_ui_version"]}")
+    debugImplementation("androidx.compose.ui:ui-tooling:$composeVersion")
+    debugImplementation("androidx.compose.ui:ui-test-manifest:$composeVersion")
 
     implementation("androidx.core:core-ktx:1.9.0")
-    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.7.20")
+    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.3.2")
 
     val koinVersion = "3.1.6"
     implementation("io.insert-koin:koin-android:$koinVersion")
 
-    val composeVersion = "1.3.0"
     implementation("androidx.compose.runtime:runtime:$composeVersion")
     implementation("androidx.compose.material:material:$composeVersion")
     implementation("androidx.compose.runtime:runtime-livedata:$composeVersion")
@@ -90,4 +97,52 @@ dependencies {
     implementation("org.bouncycastle:bcprov-jdk16:1.46")
     implementation("com.madgag.spongycastle:core:1.58.0.0")
     implementation("com.madgag.spongycastle:prov:1.58.0.0")
+
+    // gRPC
+    protobuf(project(":protos"))
+    runtimeOnly("io.grpc:grpc-okhttp:${grpcVersion}")
+    api("io.grpc:grpc-protobuf-lite:${grpcVersion}")
+    api("io.grpc:grpc-kotlin-stub:${grpcKotlinVersion}")
+    api("com.google.protobuf:protobuf-kotlin-lite:${protobufVersion}")
+}
+
+protobuf {
+    // Ugly hack to ensure we select the x86_64 based binaries on macOS even on AARCH64 based macs
+    val arch =
+        if (osdetector.os == "osx") ":osx-x86_64"
+        else ""
+    protoc {
+        artifact = "com.google.protobuf:protoc:${protobufVersion}$arch"
+    }
+    plugins {
+        id("java") {
+            artifact = "io.grpc:protoc-gen-grpc-java:${grpcVersion}$arch"
+        }
+        id("grpc") {
+            artifact = "io.grpc:protoc-gen-grpc-java:${grpcVersion}$arch"
+        }
+        id("grpckt") {
+            artifact = "io.grpc:protoc-gen-grpc-kotlin:${grpcKotlinVersion}:jdk8@jar"
+        }
+    }
+    generateProtoTasks {
+        all().forEach {
+            it.plugins {
+                id("java") {
+                    option("lite")
+                }
+                id("grpc") {
+                    option("lite")
+                }
+                id("grpckt") {
+                    option("lite")
+                }
+            }
+            it.builtins {
+                id("kotlin") {
+                    option("lite")
+                }
+            }
+        }
+    }
 }

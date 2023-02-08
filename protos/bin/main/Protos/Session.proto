@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+option csharp_namespace = "_365id.Glootie.Contracts.gRPC.Session";
+option java_package = "com.id365.idverification.contracts.grpc.Session";
+
+package _365id.Glootie.Contracts.gRPC.Session;
+
+// This contains the Session service definition.
+
+// The Session service definition.
+service Session {
+    rpc SessionToken (SessionTokenRequest) returns (SessionTokenResponse);
+}
+
+// Request to create a token to be used during a verification session
+message SessionTokenRequest {
+    // Unique device/vendor id
+    string VendorId = 1;
+
+    // Id of the current location (Optional)
+    int32 LocationId = 2;
+
+    // Name of the current location. This parameter is only relevant in cases
+    // where no LocationId is provided or applicable
+    string LocationName = 3;
+
+    //Current version of the app.
+    string Version = 4;
+    
+    //Platform, ex. Android & iOS
+    string Platform = 5;
+}
+
+// The response to the SessionToken request
+message SessionTokenResponse {
+    // JWT token used to authenticate a verification session
+    string Token = 1;
+}

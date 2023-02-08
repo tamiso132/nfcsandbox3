@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+option csharp_namespace = "_365id.IdVerification.Contracts.gRPC.Nfc";
+option java_package = "com.id365.idverification.contracts.grpc.Nfc";
+package _365id.Glootie.Contracts.gRPC.Nfc;
+
+
+
+// This contains the Nfc service definition
+
+// The Nfc service definition.
+service Nfc {
+    // The next task that should be perfomed by the caller
+    rpc Process (ProcessRequest) returns (ProcessResponse);
+}
+
+// The request message containing the callers last completed step.
+message ProcessRequest {
+    // NfcService state, passed along blindly by the client
+    string State = 1;
+
+    // Chip standard detected by the client
+    string ChipStandard = 2;
+
+    // Array of response from the NFC chip
+    repeated bytes Responses = 3;
+
+    // Defines the maximum length of transceive commands. Only required for the initial request. Define 0 if the value is unknown
+    int32 MaxTransceiveLenth = 4;
+
+    // Defines the support for Extended Length APDU commands. Only required for the initial request
+    TechSupport ExtendedLengthApduSupport = 5;
+
+    NfcSkipReason Skip = 6;
+
+    string CAN = 7;
+}
+
+// Defines the support for a specific technology
+enum TechSupport {
+    UNKNOWN = 0;
+    AVAILABLE = 1;
+    UNAVAILABLE = 2;
+}
+
+enum NfcSkipReason {
+    Undefined = 0;
+    UserSkipped = 1;
+    NfcNotSupported = 2;
+}
+
+
+// The response message contains the next task for the caller.
+message ProcessResponse {
+    // NfcService state, passed along blindly by the client
+    string State = 1;
+    // Array of requests to be relayed to the NFC chip
+    repeated ChipRequest Requests = 2;
+    // If true, the process is completed and no more requests should be made
+    bool IsCompleted = 3;
+    // User friendly status messages, giving the client the option to
+    // show status messages to the user
+    string Status = 4;
+}
+message ChipRequest {
+    // APDU bytes to be sent to the NFC chip
+    bytes Apdu = 1;
+    // Expected sw1 (2:nd last byte) response
+    int32 Sw1 = 2;
+    // Expected sw2 (last byte) response
+    int32 Sw2 = 3;
+}
